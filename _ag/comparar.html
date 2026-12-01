@@ -123,7 +123,7 @@
     ['/quem-somos', 'Sobre nós']
   ];
   // o site é renderizado na largura real e reduzido para caber no quadro
-  var LARGURA = { desktop: 1366, celular: 390 };
+  var LARGURA = { desktop: 1200, celular: 390 };
   var visao = 'desktop';
 
   var fA = document.getElementById('f-antes'), fD = document.getElementById('f-depois');
@@ -173,7 +173,9 @@
 
   /* ---------- rolar juntos: só o lado em que você está mexendo conduz ---------- */
   var lider = null, pendente = false;
-  function janela(f) { try { var w = f.contentWindow; w.document.body; return w; } catch (e) { return null; } }
+  function janela(f) {
+    try { var w = f.contentWindow; if (!w || w.location.href === 'about:blank') return null; w.document.body; return w; } catch (e) { return null; }
+  }
   function acompanhar() {
     pendente = false;
     if (!lider || !sync.checked) return;
@@ -201,30 +203,36 @@
 
   /* ---------- navegação dentro de um lado: o outro acompanha ---------- */
   function caminho(f) { var w = janela(f); return w ? w.location.pathname + w.location.search : null; }
-  function esperarAgencia(f, cb, t) {
-    var w = janela(f);
-    if (w && w.__agencia) return cb(w.__agencia);
-    if ((t || 0) > 80) return cb(null);
-    setTimeout(function () { esperarAgencia(f, cb, (t || 0) + 1); }, 100);
+  // Não espera o "load" da página (o site demora a terminar de baixar tudo):
+  // assim que o script da proposta estiver pronto no quadro, já mostra.
+  var docs = new Map();
+  function verificar() {
+    [fA, fD].forEach(function (f) {
+      var w = janela(f);
+      if (!w) return;
+      var d = w.document;
+      if (docs.get(f) === d || !w.__agencia) return;
+      docs.set(f, d);
+      pronto(f);
+    });
   }
-  function aoCarregar(f) {
+  setInterval(verificar, 150);
+  function pronto(f) {
     var outro = f === fA ? fD : fA;
     var p = caminho(f);
-    if (!p || p === 'blank') { carregando(f, false); return; } // saiu do site (e-commerce, WhatsApp...)
     prender(f);
-    esperarAgencia(f, function () {
-      aplicarMarcas(f);
-      carregando(f, false);
-      if (f === fD) montarLista();
-    });
+    aplicarMarcas(f);
+    carregando(f, false);
+    if (f === fD) montarLista();
     if (base(p) !== base(atual)) {
       atual = p;
       marcarChip(p);
       if (base(caminho(outro)) !== base(p)) { carregando(outro, true); outro.src = p; }
     }
   }
-  fA.addEventListener('load', function () { aoCarregar(fA); });
-  fD.addEventListener('load', function () { aoCarregar(fD); });
+  // quadro que saiu do site (e-commerce, WhatsApp...): só tira o aviso de carregando
+  fA.addEventListener('load', function () { if (!janela(fA)) carregando(fA, false); });
+  fD.addEventListener('load', function () { if (!janela(fD)) carregando(fD, false); });
 
   /* ---------- lista detalhada ---------- */
   function esc(s) { return String(s || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -281,6 +289,8 @@
   document.getElementById('ver-lista').onchange = function (e) { document.body.classList.toggle('sem-lista', !e.target.checked); escalar(); };
 
   escalar();
+  requestAnimationFrame(escalar);
+  setTimeout(escalar, 300);
   ir(atual);
 })();
 </script>

@@ -24,7 +24,7 @@ Tudo acontece em **`/comparar`** (qualquer endereço do site redireciona para el
 - **Direita, Depois (rosa):** a proposta. Contorno rosa com número e nome em cada mudança; textos trocados no menu ficam com fundo rosa.
 - **Coluna de detalhes:** para cada mudança, o que é hoje, como fica, o porquê (do documento da agência) e o que falta validar. Clicar leva os dois lados até aquele ponto.
 - **Rolar juntos:** o lado em que você está rolando conduz o outro.
-- **Computador / Celular:** os dois lados são renderizados na largura real (1366px ou 390px) e reduzidos para caber, então o layout é o mesmo do site de verdade.
+- **Computador / Celular:** os dois lados são renderizados na largura real (1200px ou 390px) e reduzidos para caber, então o layout é o mesmo do site de verdade.
 - **Marcações:** desliga os contornos para ver a página limpa.
 - Clicar num link dentro de um lado leva o outro para a mesma página.
 
