@@ -90,6 +90,12 @@ async function copiarAssets(htmls, saida) {
         return l ? 'url(' + q + l + q + ')' : 'url(' + q + abs + q + ')';
       });
       dados = Buffer.from(css, 'utf8');
+    } else if (sharp && ext === '.gif' && dados.length > OTIMIZAR_ACIMA) {
+      // GIF animado pesado vira WebP animado
+      try {
+        const otim = await sharp(dados, { animated: true }).webp({ quality: 75, effort: 4 }).toBuffer();
+        if (otim.length < dados.length) { dados = otim; destino = local + '.webp'; }
+      } catch (e) { console.warn('  não otimizou ' + url + ': ' + e.message); }
     } else if (sharp && /^\.(jpe?g|png)$/.test(ext) && dados.length > OTIMIZAR_ACIMA) {
       try {
         const img = sharp(dados);

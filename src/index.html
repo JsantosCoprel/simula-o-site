@@ -159,7 +159,7 @@ if (window.top !== window) { try { window.top.location.replace(location.href); }
 (function () {
   if (window.top !== window) return;
   var LARGURA = { desktop: 1200, celular: 390 };
-  var estado = { modo: 'lado', versao: 'depois', tela: 'desktop', pagina: null, item: 0 };
+  var estado = { modo: 'lado', versao: 'depois', tela: 'desktop', pagina: null, item: 0, fixar: false };
   var DADOS = null, VERSAO = '';
 
   var $ = function (id) { return document.getElementById(id); };
@@ -251,6 +251,44 @@ if (window.top !== window) { try { window.top.location.replace(location.href); }
     return null;
   }
 
+  function textoChave(el) { return (el.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+  function titulos(w) {
+    var mapa = {}, rep = {};
+    w.document.querySelectorAll('h1, h2, h3, h4').forEach(function (el) {
+      if (el.closest('header, footer, .owl-item.cloned, .modal, .ag-tag, .menu-desktop, .menu-responsivo')) return;
+      var k = textoChave(el);
+      if (k.length < 4) return;
+      var y = posicao(w, el);
+      if (y === null) return;
+      if (mapa[k] !== undefined) rep[k] = true;
+      mapa[k] = y;
+    });
+    Object.keys(rep).forEach(function (k) { delete mapa[k]; }); // repetidos não servem de referência
+    return mapa;
+  }
+  function titulosEmComum(wA, wD, vu) {
+    var ta = titulos(wA), td = titulos(wD), pares = [];
+    Object.keys(td).forEach(function (k) {
+      if (ta[k] === undefined) return;
+      var yd = td[k] - vu * 0.3, ya = ta[k] - vu * 0.3;
+      if (yd > 20 && ya > 20 && yd < info.depois.max && ya < info.antes.max) pares.push([yd, ya]);
+    });
+    return pares;
+  }
+  // maior subsequência crescente nos dois eixos (O(n²), poucas dezenas de títulos)
+  function maiorSequencia(pares) {
+    pares.sort(function (x, y) { return x[0] - y[0]; });
+    var n = pares.length, tam = [], ant = [], melhor = -1;
+    for (var i = 0; i < n; i++) {
+      tam[i] = 1; ant[i] = -1;
+      for (var j = 0; j < i; j++) if (pares[j][1] < pares[i][1] && pares[j][0] < pares[i][0] && tam[j] + 1 > tam[i]) { tam[i] = tam[j] + 1; ant[i] = j; }
+      if (melhor < 0 || tam[i] > tam[melhor]) melhor = i;
+    }
+    var seq = [];
+    for (var k = melhor; k >= 0; k = ant[k]) seq.unshift(pares[k]);
+    return seq;
+  }
+
   function medir() {
     var wA = janela('antes'), wD = janela('depois');
     ['antes', 'depois'].forEach(function (v) {
@@ -260,29 +298,26 @@ if (window.top !== window) { try { window.top.location.replace(location.href); }
     });
     var vu = altVista / escala;
     conteudo.style.height = (altVista + info.depois.max * escala) + 'px';
+    // Pontos de alinhamento = títulos que existem iguais nas duas versões.
+    // Fica a maior sequência que aparece na mesma ordem nos dois lados, então
+    // blocos que mudaram de lugar (planos no topo, Wi-Fi mesh) não puxam a rolagem.
     var pares = [];
-    if (wA && wD && estado.pagina) {
-      estado.pagina.itens.forEach(function (it) {
-        var a = alvo(wA, it.n), d = alvo(wD, it.n);
-        if (!a || !d) return;
-        var ya = posicao(wA, a), yd = posicao(wD, d);
-        if (ya === null || yd === null) return;
-        ya -= vu * 0.3; yd -= vu * 0.3;
-        yd = Math.min(Math.max(yd, 0), info.depois.max); ya = Math.min(Math.max(ya, 0), info.antes.max);
-        pares.push([yd, ya, it.n]);
-      });
+    if (wA && wD && estado.pagina) pares = titulosEmComum(wA, wD, vu);
+    var cadeia = maiorSequencia(pares);
+    // a mudança selecionada na lista também fica alinhada
+    var fixo = null;
+    if (estado.fixar && estado.item && wA && wD) {
+      var ea = alvo(wA, estado.item), ed = alvo(wD, estado.item);
+      var pa = ea && posicao(wA, ea), pd = ed && posicao(wD, ed);
+      if (pa !== null && pd !== null && pa !== undefined && pd !== undefined) {
+        fixo = [Math.min(Math.max(pd - vu * 0.3, 0), info.depois.max), Math.min(Math.max(pa - vu * 0.3, 0), info.antes.max)];
+        cadeia = cadeia.filter(function (p) { return (p[0] < fixo[0] - 20 && p[1] < fixo[1] - 20) || (p[0] > fixo[0] + 20 && p[1] > fixo[1] + 20); });
+        cadeia.push(fixo);
+        cadeia.sort(function (x, y) { return x[0] - y[0]; });
+      }
     }
-    pares.sort(function (a, b) { return a[0] - b[0]; });
-    // a mudança selecionada entra primeiro; as outras só se não cruzarem com ela
-    var fixo = pares.filter(function (p) { return p[2] === estado.item; })[0];
     ancoras = [[0, 0]];
-    pares.forEach(function (p) {
-      if (fixo && p !== fixo && ((p[0] <= fixo[0]) !== (p[1] <= fixo[1]))) return;
-      if (fixo && p !== fixo && (Math.abs(p[0] - fixo[0]) < 20 || Math.abs(p[1] - fixo[1]) < 20)) return;
-      var u = ancoras[ancoras.length - 1];
-      if (p === fixo) { if (p[0] > u[0] && p[1] >= u[1]) ancoras.push(p); return; }
-      if (p[0] > u[0] + 20 && p[1] > u[1] + 20) ancoras.push(p);
-    });
+    cadeia.forEach(function (p) { var u = ancoras[ancoras.length - 1]; if (p[0] > u[0] + 10 && p[1] > u[1] + 10) ancoras.push(p); });
     var ult = ancoras[ancoras.length - 1];
     ancoras.push([Math.max(info.depois.max, ult[0] + 1), Math.max(info.antes.max, ult[1])]);
     posicionar();
@@ -310,6 +345,14 @@ if (window.top !== window) { try { window.top.location.replace(location.href); }
     if (wA) wA.scrollTo({ top: Math.round(Math.min(ya, info.antes.max)), behavior: 'instant' });
   }
   rolagem.addEventListener('scroll', posicionar, { passive: true });
+  // rolou por conta própria: volta a alinhar só pelo conteúdo igual
+  function soltar() {
+    if (!estado.fixar) return;
+    estado.fixar = false;
+    medir();
+  }
+  rolagem.addEventListener('wheel', soltar, { passive: true });
+  rolagem.addEventListener('pointerdown', soltar, { passive: true });
 
   // Roda do mouse, teclado e âncoras dentro das páginas viram rolagem da tela
   function ligar(v) {
@@ -319,6 +362,7 @@ if (window.top !== window) { try { window.top.location.replace(location.href); }
     w.addEventListener('wheel', function (e) {
       if (e.ctrlKey) return; // zoom
       e.preventDefault();
+      soltar();
       var d = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? altVista : 1);
       if (Math.abs(d) >= 60) rolagem.scrollBy({ top: d, behavior: 'smooth' });
       else rolagem.scrollTop += d;
@@ -329,7 +373,7 @@ if (window.top !== window) { try { window.top.location.replace(location.href); }
       var mapa = { ArrowDown: 80, ArrowUp: -80, PageDown: altVista * 0.85, PageUp: -altVista * 0.85, ' ': (e.shiftKey ? -1 : 1) * altVista * 0.85 };
       if (e.key === 'Home') { e.preventDefault(); rolagem.scrollTo({ top: 0, behavior: 'smooth' }); return; }
       if (e.key === 'End') { e.preventDefault(); rolagem.scrollTo({ top: conteudo.scrollHeight, behavior: 'smooth' }); return; }
-      if (mapa[e.key] !== undefined) { e.preventDefault(); rolagem.scrollBy({ top: mapa[e.key], behavior: 'smooth' }); return; }
+      if (mapa[e.key] !== undefined) { e.preventDefault(); soltar(); rolagem.scrollBy({ top: mapa[e.key], behavior: 'smooth' }); return; }
       atalhos(e);
     });
     // link para âncora na mesma página (#atendimento etc.): a tela rola até lá
@@ -425,6 +469,7 @@ if (window.top !== window) { try { window.top.location.replace(location.href); }
   }
   function irParaItem(n) {
     estado.item = n;
+    estado.fixar = true;
     medir();
     Array.prototype.forEach.call(document.querySelectorAll('.item'), function (x) { x.classList.toggle('ativo', +x.dataset.n === n); });
     var wD = janela('depois'), wA = janela('antes');
