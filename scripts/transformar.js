@@ -19,7 +19,7 @@ fn.__agLeve=true;o=(o&&typeof o==='object')?Object.assign({},o,{passive:true}):{
 return add.call(this,t,fn,o);}
 window.addEventListener=leve;document.addEventListener=leve;
 })();</script>
-<style>html{scrollbar-width:none}html::-webkit-scrollbar,body::-webkit-scrollbar{display:none}.cookiealert{display:none!important}</style>
+<style>html{scrollbar-width:none;scroll-behavior:auto!important}html::-webkit-scrollbar,body::-webkit-scrollbar{display:none}.cookiealert{display:none!important}</style>
 `;
 
 function transformar(html, caminho) {

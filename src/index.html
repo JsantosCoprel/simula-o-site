@@ -301,13 +301,13 @@ if (window.top !== window) { try { window.top.location.replace(location.href); }
     }
     return ancoras[ancoras.length - 1][0];
   }
-  var esperado = { antes: -1, depois: -1 };
   function posicionar() {
     var yd = rolagem.scrollTop / escala;
     var ya = mapear(yd);
     var wD = janela('depois'), wA = janela('antes');
-    if (wD) { esperado.depois = Math.round(Math.min(yd, info.depois.max)); wD.scrollTo(0, esperado.depois); }
-    if (wA) { esperado.antes = Math.round(Math.min(ya, info.antes.max)); wA.scrollTo(0, esperado.antes); }
+    // 'instant': o Bootstrap do site deixa a rolagem suave, o que atrasaria um dos lados
+    if (wD) wD.scrollTo({ top: Math.round(Math.min(yd, info.depois.max)), behavior: 'instant' });
+    if (wA) wA.scrollTo({ top: Math.round(Math.min(ya, info.antes.max)), behavior: 'instant' });
   }
   rolagem.addEventListener('scroll', posicionar, { passive: true });
 
@@ -355,6 +355,7 @@ if (window.top !== window) { try { window.top.location.replace(location.href); }
         requestAnimationFrame(function () { pend = false; medir(); });
       }).observe(w.document.body);
     } catch (e) {}
+    w.document.documentElement.style.setProperty('scroll-behavior', 'auto', 'important');
     w.document.body.classList.toggle('ag-limpo', !$('marcas').checked);
   }
 
