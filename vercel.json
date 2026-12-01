@@ -6,7 +6,7 @@
   "outputDirectory": "public",
   "headers": [
     { "source": "/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }] },
-    { "source": "/(antes|depois)/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=300, s-maxage=31536000" }] }
+    { "source": "/(antes|depois)/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }] }
   ],
   "redirects": [
     { "source": "/comparar", "destination": "/", "permanent": false },

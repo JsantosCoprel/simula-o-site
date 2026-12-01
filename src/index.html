@@ -160,7 +160,7 @@ if (window.top !== window) { try { window.top.location.replace(location.href); }
   if (window.top !== window) return;
   var LARGURA = { desktop: 1200, celular: 390 };
   var estado = { modo: 'lado', versao: 'depois', tela: 'desktop', pagina: null, item: 0 };
-  var DADOS = null;
+  var DADOS = null, VERSAO = '';
 
   var $ = function (id) { return document.getElementById(id); };
   var rolagem = $('rolagem'), conteudo = $('conteudo'), vistas = $('vistas');
@@ -199,7 +199,7 @@ if (window.top !== window) { try { window.top.location.replace(location.href); }
       var w = janela(v);
       ignorar[v] = w ? w.document : null; // documento antigo, ainda no quadro até o novo chegar
       prontos[v] = null;
-      F[v].src = '/' + v + '/' + p.slug + '.html';
+      F[v].src = '/' + v + '/' + p.slug + '.html?v=' + VERSAO;
     });
     rolagem.scrollTop = 0;
     montarLista();
@@ -268,13 +268,23 @@ if (window.top !== window) { try { window.top.location.replace(location.href); }
         var ya = posicao(wA, a), yd = posicao(wD, d);
         if (ya === null || yd === null) return;
         ya -= vu * 0.3; yd -= vu * 0.3;
-        if (yd > 40 && ya > 40 && yd < info.depois.max && ya < info.antes.max) pares.push([yd, ya]);
+        yd = Math.min(Math.max(yd, 0), info.depois.max); ya = Math.min(Math.max(ya, 0), info.antes.max);
+        pares.push([yd, ya, it.n]);
       });
     }
     pares.sort(function (a, b) { return a[0] - b[0]; });
+    // a mudança selecionada entra primeiro; as outras só se não cruzarem com ela
+    var fixo = pares.filter(function (p) { return p[2] === estado.item; })[0];
     ancoras = [[0, 0]];
-    pares.forEach(function (p) { var u = ancoras[ancoras.length - 1]; if (p[0] > u[0] + 20 && p[1] > u[1] + 20) ancoras.push(p); });
-    ancoras.push([Math.max(info.depois.max, ancoras[ancoras.length - 1][0] + 1), Math.max(info.antes.max, ancoras[ancoras.length - 1][1])]);
+    pares.forEach(function (p) {
+      if (fixo && p !== fixo && ((p[0] <= fixo[0]) !== (p[1] <= fixo[1]))) return;
+      if (fixo && p !== fixo && (Math.abs(p[0] - fixo[0]) < 20 || Math.abs(p[1] - fixo[1]) < 20)) return;
+      var u = ancoras[ancoras.length - 1];
+      if (p === fixo) { if (p[0] > u[0] && p[1] >= u[1]) ancoras.push(p); return; }
+      if (p[0] > u[0] + 20 && p[1] > u[1] + 20) ancoras.push(p);
+    });
+    var ult = ancoras[ancoras.length - 1];
+    ancoras.push([Math.max(info.depois.max, ult[0] + 1), Math.max(info.antes.max, ult[1])]);
     posicionar();
   }
   function mapear(yd) {
@@ -283,6 +293,13 @@ if (window.top !== window) { try { window.top.location.replace(location.href); }
       if (yd <= b[0]) return a[1] + (b[1] - a[1]) * ((yd - a[0]) / (b[0] - a[0] || 1));
     }
     return ancoras[ancoras.length - 1][1];
+  }
+  function inverso(ya) {
+    for (var i = 1; i < ancoras.length; i++) {
+      var a = ancoras[i - 1], b = ancoras[i];
+      if (ya <= b[1]) return a[0] + (b[0] - a[0]) * ((ya - a[1]) / (b[1] - a[1] || 1));
+    }
+    return ancoras[ancoras.length - 1][0];
   }
   var esperado = { antes: -1, depois: -1 };
   function posicionar() {
@@ -315,18 +332,21 @@ if (window.top !== window) { try { window.top.location.replace(location.href); }
       if (mapa[e.key] !== undefined) { e.preventDefault(); rolagem.scrollBy({ top: mapa[e.key], behavior: 'smooth' }); return; }
       atalhos(e);
     });
-    // a página rolou sozinha (link âncora, por exemplo): a tela acompanha
-    w.addEventListener('scroll', function () {
-      if (Math.abs(w.scrollY - esperado[v]) <= 2) return;
-      if (v === 'depois') rolagem.scrollTop = w.scrollY * escala;
-      else {
-        // inverso do mapeamento
-        for (var i = 1; i < ancoras.length; i++) {
-          var a = ancoras[i - 1], b = ancoras[i];
-          if (w.scrollY <= b[1]) { rolagem.scrollTop = (a[0] + (b[0] - a[0]) * ((w.scrollY - a[1]) / (b[1] - a[1] || 1))) * escala; break; }
-        }
-      }
-    }, { passive: true });
+    // link para âncora na mesma página (#atendimento etc.): a tela rola até lá
+    w.document.addEventListener('click', function (e) {
+      var l = e.target.closest && e.target.closest('a[href*="#"]');
+      if (!l) return;
+      var u;
+      try { u = new URL(l.getAttribute('href'), w.location.href); } catch (x) { return; }
+      if (u.pathname !== w.location.pathname || !u.hash || l.getAttribute('data-bs-toggle')) return;
+      var el = w.document.getElementById(decodeURIComponent(u.hash.slice(1)));
+      if (!el) return;
+      e.preventDefault();
+      var y = posicao(w, el);
+      if (y === null) return;
+      var yd = v === 'depois' ? y : inverso(y);
+      rolagem.scrollTo({ top: Math.max(0, yd - 80) * escala, behavior: 'smooth' });
+    }, true);
     // altura muda conforme imagens carregam
     try {
       var pend = false;
@@ -404,6 +424,7 @@ if (window.top !== window) { try { window.top.location.replace(location.href); }
   }
   function irParaItem(n) {
     estado.item = n;
+    medir();
     Array.prototype.forEach.call(document.querySelectorAll('.item'), function (x) { x.classList.toggle('ativo', +x.dataset.n === n); });
     var wD = janela('depois'), wA = janela('antes');
     var vu = altVista / escala;
@@ -412,12 +433,7 @@ if (window.top !== window) { try { window.top.location.replace(location.href); }
     if (yd === null || yd === undefined) {
       // só existe no Antes: acha a posição equivalente
       var ya = a && posicao(wA, a);
-      if (ya !== null && ya !== undefined) {
-        for (var i = 1; i < ancoras.length; i++) {
-          var p = ancoras[i - 1], q = ancoras[i];
-          if (ya <= q[1]) { yd = p[0] + (q[0] - p[0]) * ((ya - p[1]) / (q[1] - p[1] || 1)); break; }
-        }
-      }
+      if (ya !== null && ya !== undefined) yd = inverso(ya);
     }
     if (yd !== null && yd !== undefined) rolagem.scrollTo({ top: Math.max(0, yd - vu * 0.3) * escala, behavior: 'smooth' });
     [d, a].forEach(function (el) {
@@ -490,8 +506,9 @@ if (window.top !== window) { try { window.top.location.replace(location.href); }
   });
 
   /* =============== início =============== */
-  fetch('/dados.json').then(function (r) { return r.json(); }).then(function (d) {
+  fetch('/dados.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
     DADOS = d;
+    VERSAO = String(Date.parse(d.geradoEm) || Date.now());
     montarChips();
     var q = new URLSearchParams(location.search).get('p');
     escalar();

@@ -46,11 +46,11 @@
     '.ag-vai{outline:3px dashed ' + AZUL + '!important;outline-offset:6px;border-radius:14px;box-shadow:0 0 0 10px rgba(29,111,224,.08)!important}',
     '.ag-vai-texto{background:rgba(29,111,224,.14)!important;box-shadow:inset 0 -3px 0 ' + AZUL + '!important;border-radius:6px}',
     /* etiquetas */
-    '.ag-tag{position:absolute;top:-16px;left:10px;z-index:60;display:inline-flex;align-items:center;gap:6px;max-width:min(92%,420px);padding:5px 12px 5px 5px;border-radius:999px;color:#fff;font:700 12.5px/1.2 system-ui,-apple-system,Segoe UI,sans-serif;letter-spacing:.1px;box-shadow:0 3px 10px rgba(0,0,0,.22);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;text-transform:none}',
+    '.ag-tag{position:absolute;top:-16px;left:10px;z-index:60;display:inline-flex;align-items:center;gap:6px;max-width:min(92%,420px);padding:5px 12px 5px 5px;border-radius:999px;color:#fff;font:700 12.5px/1.2 system-ui,-apple-system,Segoe UI,sans-serif;letter-spacing:.1px;box-shadow:0 3px 10px rgba(0,0,0,.22);white-space:normal;text-align:left;pointer-events:none;text-transform:none}',
     '.ag-tag b{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;border-radius:999px;background:#fff;font-size:12px}',
     '.ag-tag.dep{background:' + ROSA + '}.ag-tag.dep b{color:' + ROSA + '}',
     '.ag-tag.ant{background:' + AZUL + '}.ag-tag.ant b{color:' + AZUL + '}',
-    '.ag-nota{display:inline-block;margin-top:8px;background:#fff3cd;color:#6b4e00;border:1px dashed #e0b200;border-radius:8px;padding:4px 8px;font:500 12px/1.3 system-ui,sans-serif}',
+    '.ag-nota{display:block;width:fit-content;max-width:100%;white-space:normal;text-align:left;margin-top:8px;background:#fff3cd;color:#6b4e00;border:1px dashed #e0b200;border-radius:8px;padding:4px 8px;font:500 12px/1.3 system-ui,sans-serif}',
     'body.ag-limpo .ag-tag,body.ag-limpo .ag-nota{display:none!important}',
     'body.ag-limpo .ag-mudou,body.ag-limpo .ag-vai{outline:none!important;box-shadow:none!important;animation:none}',
     'body.ag-limpo .ag-texto,body.ag-limpo .ag-vai-texto{background:none!important;box-shadow:none!important}',
@@ -274,12 +274,16 @@
   function home() {
     var lbl = $('label[for="movel"] .descricao-conexao p');
     if (!lbl) return;
-    var box = lbl.parentElement;
+    // o card corta o que passa da borda: a marcação e o aviso ficam na área dos cards
+    var area = lbl.closest('.conexao-desktop') || lbl.parentElement;
+    var secao = area.parentElement; // área com respiro, para a etiqueta não ser cortada
     var n = item('Pra você', 'Preço do Móvel', 'Preço da telefonia móvel alinhado com a página Móvel (valor e condição a confirmar)');
-    antes(n, box);
+    antes(n, secao);
     lbl.innerHTML = 'Planos a partir <br>de R$ 49,00<br><span style="font-size:14px;font-weight:400">para clientes de fibra</span>';
-    box.appendChild(nota('Confirmar com o Comercial: Home dizia R$ 49,90 e a página Móvel mostra R$ 49,00'));
-    depois(n, box);
+    var av = nota('Card Móvel: Home dizia R$ 49,90 e a página Móvel mostra R$ 49,00. Confirmar valor e condição com o Comercial.');
+    av.style.margin = '14px auto 0';
+    area.parentNode.insertBefore(av, area.nextSibling);
+    depois(n, secao);
     // o card do Móvel fica fechado; abre para a mudança aparecer
     $$('input[name="card"]').forEach(function (x) { x.removeAttribute('checked'); });
     var r = document.getElementById('movel'); if (r) { r.setAttribute('checked', ''); r.checked = true; }
