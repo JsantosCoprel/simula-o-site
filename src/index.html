@@ -155,7 +155,9 @@
   </aside>
 
 <script>
+if (window.top !== window) { try { window.top.location.replace(location.href); } catch (e) { document.documentElement.innerHTML = ''; } }
 (function () {
+  if (window.top !== window) return;
   var LARGURA = { desktop: 1200, celular: 390 };
   var estado = { modo: 'lado', versao: 'depois', tela: 'desktop', pagina: null, item: 0 };
   var DADOS = null;
@@ -194,6 +196,8 @@
     ['antes', 'depois'].forEach(function (v) {
       if (manterUm === v) return;
       $('c-' + v).classList.remove('fora');
+      var w = janela(v);
+      ignorar[v] = w ? w.document : null; // documento antigo, ainda no quadro até o novo chegar
       prontos[v] = null;
       F[v].src = '/' + v + '/' + p.slug + '.html';
     });
@@ -227,6 +231,7 @@
   // A tela rola; as duas páginas são posicionadas no mesmo instante.
   // Pontos de alinhamento: cada mudança marcada nas duas versões fica na mesma altura.
   var prontos = { antes: null, depois: null };
+  var ignorar = { antes: null, depois: null };
   var info = { antes: { max: 0 }, depois: { max: 0 } };
   var ancoras = [[0, 0]];
 
@@ -338,7 +343,7 @@
     ['antes', 'depois'].forEach(function (v) {
       var w = janela(v);
       if (!w || w.document.readyState === 'loading') return;
-      if (prontos[v] === w.document) return;
+      if (prontos[v] === w.document || ignorar[v] === w.document) return;
       prontos[v] = w.document;
       ligar(v);
       $('c-' + v).classList.add('fora');

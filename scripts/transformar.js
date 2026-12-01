@@ -6,8 +6,8 @@ const SITE_RE = /https?:\/\/(?:www\.)?copreltelecom\.com\.br(?=[\/"'?#)\s]|$)/gi
 
 // Roda no <head> de cada página gerada:
 // - aberta fora da tela de comparação, volta para ela;
-// - a página não rola sozinha: quem rola é a tela de comparação, que move as
-//   duas ao mesmo tempo (é isso que deixa a rolagem junta sem atraso);
+// - a barra de rolagem da página fica escondida: quem rola é a tela de
+//   comparação, que move as duas ao mesmo tempo;
 // - eventos de rolagem do site rodam no máximo uma vez por quadro.
 const CABECA = `<script>(function(){
 if(window.top===window){location.replace('/');return;}
@@ -19,7 +19,7 @@ fn.__agLeve=true;o=(o&&typeof o==='object')?Object.assign({},o,{passive:true}):{
 return add.call(this,t,fn,o);}
 window.addEventListener=leve;document.addEventListener=leve;
 })();</script>
-<style>html{overflow:hidden!important;scrollbar-width:none}html::-webkit-scrollbar{display:none}.cookiealert{display:none!important}</style>
+<style>html{scrollbar-width:none}html::-webkit-scrollbar,body::-webkit-scrollbar{display:none}.cookiealert{display:none!important}</style>
 `;
 
 function transformar(html, caminho) {
