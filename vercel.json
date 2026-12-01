@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "cleanUrls": false,
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+    }
+  ],
+  "rewrites": [
+    { "source": "/comparar", "destination": "/_ag/comparar.html" },
+    { "source": "/assets/:path*", "destination": "https://copreltelecom.com.br/assets/:path*" },
+    { "source": "/", "destination": "/api/proxy?__p=" },
+    { "source": "/:path((?!_ag/|api/|robots\\.txt$).*)", "destination": "/api/proxy?__p=:path" }
+  ]
+}

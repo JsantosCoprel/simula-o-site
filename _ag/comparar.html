@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Antes x Depois · Simulação Coprel Telecom</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;font-family:'Space Grotesk',system-ui,sans-serif;background:#e9edf3;color:#1d2433}
+  .barra{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:10px 16px;background:#002b5c;color:#fff}
+  .barra h1{font-size:17px;margin:0 8px 0 0;white-space:nowrap}
+  .barra h1 span{background:#ff3d7f;border-radius:999px;padding:2px 10px;font-size:12px;margin-left:6px;vertical-align:middle}
+  .paginas{display:flex;flex-wrap:wrap;gap:6px}
+  .paginas button,.opc button{border:0;border-radius:999px;padding:6px 12px;background:rgba(255,255,255,.12);color:#fff;font:600 13px 'Space Grotesk',sans-serif;cursor:pointer}
+  .paginas button.on,.opc button.on{background:#ffc400;color:#002b5c}
+  .opc{display:flex;gap:6px;align-items:center;margin-left:auto}
+  .opc label{font-size:13px;display:flex;gap:6px;align-items:center;margin-left:8px;cursor:pointer}
+  .palco{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px;height:calc(100% - 58px)}
+  .col{display:flex;flex-direction:column;min-width:0;min-height:0}
+  .rot{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:14px;padding:0 4px 6px}
+  .rot a{font-weight:600;font-size:13px;color:#002b5c}
+  .rot .pill{border-radius:999px;padding:2px 12px;color:#fff}
+  .antes .pill{background:#6b7280}
+  .depois .pill{background:#ff3d7f}
+  .moldura{flex:1;min-height:0;display:flex;justify-content:center;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 4px 16px rgba(0,0,0,.08)}
+  iframe{border:0;width:100%;height:100%;background:#fff}
+  body.celular iframe{width:390px;max-width:100%;border-left:1px solid #ddd;border-right:1px solid #ddd}
+  @media (max-width:900px){.palco{grid-template-columns:1fr;height:auto}.moldura{height:80vh}}
+</style>
+</head>
+<body>
+  <div class="barra">
+    <h1>Antes x Depois <span>SIMULAÇÃO</span></h1>
+    <div class="paginas" id="paginas"></div>
+    <div class="opc">
+      <button data-v="desktop" class="on">Computador</button>
+      <button data-v="celular">Celular</button>
+      <label><input type="checkbox" id="sync" checked> Rolar juntos</label>
+    </div>
+  </div>
+  <div class="palco">
+    <div class="col antes">
+      <div class="rot"><span class="pill">Antes · site atual</span><a id="abrir-antes" target="_blank">abrir sozinho ↗</a></div>
+      <div class="moldura"><iframe id="f-antes" name="ag-antes" title="Site atual"></iframe></div>
+    </div>
+    <div class="col depois">
+      <div class="rot"><span class="pill">Depois · proposta da agência</span><a id="abrir-depois" target="_blank">abrir sozinho ↗</a></div>
+      <div class="moldura"><iframe id="f-depois" name="ag-depois" title="Proposta da agência"></iframe></div>
+    </div>
+  </div>
+
+<script>
+  var PAGINAS = [
+    ['/', 'Home'],
+    ['/internet', 'Internet'],
+    ['/servicos-digitais', 'Adicionais'],
+    ['/cameras', 'Câmeras'],
+    ['/movel', 'Móvel'],
+    ['/empresas', 'Pra sua empresa'],
+    ['/cliente', 'Cliente'],
+    ['/blog/coprel-telecom-lanca-fonte-nobreak-para-manter-sua-conexao-ativa-na-falta-de-energia-11400', 'Blog: Fonte Nobreak'],
+    ['/quem-somos', 'Sobre nós']
+  ];
+  var fA = document.getElementById('f-antes');
+  var fD = document.getElementById('f-depois');
+  var nav = document.getElementById('paginas');
+  var atual = new URLSearchParams(location.search).get('p') || '/internet';
+
+  PAGINAS.forEach(function (pg) {
+    var b = document.createElement('button');
+    b.textContent = pg[1];
+    b.dataset.p = pg[0];
+    b.onclick = function () { ir(pg[0]); };
+    nav.appendChild(b);
+  });
+
+  function marcar(p) {
+    Array.prototype.forEach.call(nav.children, function (b) { b.classList.toggle('on', b.dataset.p === p); });
+    document.getElementById('abrir-antes').href = p + (p.indexOf('?') < 0 ? '?' : '&') + 'ag=antes';
+    document.getElementById('abrir-depois').href = p + (p.indexOf('?') < 0 ? '?' : '&') + 'ag=depois';
+    history.replaceState(null, '', '/comparar?p=' + encodeURIComponent(p));
+  }
+
+  function ir(p) {
+    atual = p;
+    fA.src = p;
+    fD.src = p;
+    marcar(p);
+  }
+
+  function caminho(f) {
+    try { return f.contentWindow.location.pathname + f.contentWindow.location.search; } catch (e) { return null; }
+  }
+
+  // Se alguém clica num link dentro de um quadro, o outro acompanha
+  function aoCarregar(f, outro) {
+    var p = caminho(f);
+    if (!p || p === 'blank') return;
+    ligarRolagem(f, outro);
+    if (p !== atual) {
+      atual = p;
+      marcar(p);
+      if (caminho(outro) !== p) outro.src = p;
+    }
+  }
+  fA.addEventListener('load', function () { aoCarregar(fA, fD); });
+  fD.addEventListener('load', function () { aoCarregar(fD, fA); });
+
+  // Rolagem sincronizada (proporcional, porque as páginas têm alturas diferentes)
+  var travado = false;
+  function ligarRolagem(f, outro) {
+    var w;
+    try { w = f.contentWindow; w.document; } catch (e) { return; }
+    if (w.__agSync) return;
+    w.__agSync = true;
+    w.addEventListener('scroll', function () {
+      if (!document.getElementById('sync').checked || travado) return;
+      try {
+        var d1 = w.document.documentElement, ow = outro.contentWindow, d2 = ow.document.documentElement;
+        var max1 = d1.scrollHeight - w.innerHeight, max2 = d2.scrollHeight - ow.innerHeight;
+        if (max1 <= 0 || max2 <= 0) return;
+        travado = true;
+        ow.scrollTo(0, (w.scrollY / max1) * max2);
+        setTimeout(function () { travado = false; }, 60);
+      } catch (e) {}
+    }, { passive: true });
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('.opc button'), function (b) {
+    b.onclick = function () {
+      document.querySelectorAll('.opc button').forEach(function (x) { x.classList.toggle('on', x === b); });
+      document.body.classList.toggle('celular', b.dataset.v === 'celular');
+    };
+  });
+
+  ir(atual);
+</script>
+</body>
+</html>

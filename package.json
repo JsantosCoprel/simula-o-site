@@ -1,0 +1,7 @@
+{
+  "name": "simula-o-site",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Simulação das propostas da agência para o site da Coprel Telecom (antes x depois)",
+  "engines": { "node": ">=18" }
+}
