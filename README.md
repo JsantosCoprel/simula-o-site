@@ -16,30 +16,28 @@ Mostra o site atual da Coprel Telecom com os ajustes do documento
   - injeta `/_ag/mudancas-agencia.js`, que aplica as propostas.
 - Imagens e CSS (`/assets/...`) vêm direto do site real.
 
-## Telas
+## Tela
 
-| Endereço | O que mostra |
-| --- | --- |
-| `/comparar` | Antes e depois lado a lado, com rolagem sincronizada e visão de celular |
-| `/` , `/internet`, `/empresas`... | Qualquer página do site, com o botão **Antes / Depois** no topo |
-| `?ag=antes` ou `?ag=depois` | Força o modo ao abrir um link (bom para mandar para alguém) |
+Tudo acontece em **`/comparar`** (qualquer endereço do site redireciona para ela).
 
-### Como ler as marcações
+- **Esquerda, Antes (azul):** o site atual. Contorno azul tracejado com "Vai mudar: ..." nos pontos que a proposta altera.
+- **Direita, Depois (rosa):** a proposta. Contorno rosa com número e nome em cada mudança; textos trocados no menu ficam com fundo rosa.
+- **Coluna de detalhes:** para cada mudança, o que é hoje, como fica, o porquê (do documento da agência) e o que falta validar. Clicar leva os dois lados até aquele ponto.
+- **Rolar juntos:** o lado em que você está rolando conduz o outro.
+- **Computador / Celular:** os dois lados são renderizados na largura real (1366px ou 390px) e reduzidos para caber, então o layout é o mesmo do site de verdade.
+- **Marcações:** desliga os contornos para ver a página limpa.
+- Clicar num link dentro de um lado leva o outro para a mesma página.
 
-- **Depois (rosa):** cada mudança tem contorno rosa e etiqueta com número e nome.
-  Textos trocados no menu e nos botões ficam com fundo rosa.
-- **Antes (azul tracejado):** os mesmos pontos no site atual, com a etiqueta "Vai mudar: ...".
-- A troca entre Antes e Depois é instantânea, sem recarregar e sem perder a posição da página.
-  Atalho: tecla **A**.
-- O painel no canto lista as mudanças da página; clicar num item rola até ele.
-  "Destacar mudanças" liga e desliga as marcações para ver a página limpa.
-- Notas amarelas mostram o que ainda precisa de validação com o Comercial.
+### Desempenho
 
-### Velocidade
+- Páginas em cache na Vercel por 10 minutos, atualizadas em segundo plano.
+- Função em São Paulo (`gru1`); imagens e CSS direto do site da Coprel.
+- Os eventos de rolagem do próprio site (troca de logo, círculos animados) rodam no máximo uma vez por quadro, para as duas páginas rolarem juntas sem travar.
 
-- As páginas ficam em cache na Vercel por 10 minutos e são atualizadas em segundo plano.
-- A função roda em São Paulo (`gru1`), perto do servidor da Coprel.
-- Imagens e CSS são carregados direto do site da Coprel.
+### Erros no console que vêm do site real
+
+`l is not defined` (pagination.js) e `Cannot read properties of null (reading 'addEventListener')`
+também aparecem em copreltelecom.com.br. São do código da Agência Jung, não da simulação.
 
 ## Mudanças simuladas
 

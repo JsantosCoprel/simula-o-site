@@ -39,6 +39,8 @@
     /* depois: o que mudou */
     '.ag-mudou{outline:3px solid ' + ROSA + '!important;outline-offset:6px;border-radius:14px;box-shadow:0 0 0 10px rgba(255,46,116,.10)!important;animation:agPulso 1.6s ease-out 2}',
     '@keyframes agPulso{0%{box-shadow:0 0 0 0 rgba(255,46,116,.55)}100%{box-shadow:0 0 0 22px rgba(255,46,116,0)}}',
+    '.ag-foco{animation:agFoco 1.8s ease-out 1!important}',
+    '@keyframes agFoco{0%,40%{box-shadow:0 0 0 14px rgba(255,196,0,.85),0 0 0 9999px rgba(0,0,0,.25)}100%{box-shadow:0 0 0 0 rgba(255,196,0,0)}}',
     '.ag-texto{background:rgba(255,46,116,.16)!important;box-shadow:inset 0 -3px 0 ' + ROSA + '!important;border-radius:6px}',
     /* antes: o que vai mudar */
     '.ag-vai{outline:3px dashed ' + AZUL + '!important;outline-offset:6px;border-radius:14px;box-shadow:0 0 0 10px rgba(29,111,224,.08)!important}',
@@ -114,6 +116,122 @@
     return t;
   }
   function relativo(el) { if (getComputedStyle(el).position === 'static') el.style.position = 'relative'; }
+
+  /* ---------- detalhe de cada mudança (aparece na coluna da tela dividida) ---------- */
+  // antes: como está hoje | depois: como fica | porque: argumento do documento da agência
+  // validar: o que precisa ser confirmado antes de publicar
+  var DET = {
+    'Menu: "Adicionais"': {
+      antes: 'Menu "Pra você" e rodapé chamam a seção de "serviços digitais".',
+      depois: 'O item passa a se chamar "adicionais".',
+      porque: 'O nome abrange equipamentos, serviços e futuras ofertas.'
+    },
+    'Menu: "Pra sua empresa"': {
+      antes: 'Cabeçalho e rodapé mostram "Empresas".',
+      depois: 'Passa a ser "Pra sua empresa".',
+      porque: 'Conversa com o visitante no mesmo tom de "Pra você".'
+    },
+    'Submenu: "Pedir contato"': {
+      antes: 'Submenu de Empresas tem "agende uma visita".',
+      depois: 'Passa a ser "pedir contato de um consultor".',
+      porque: 'Botões, submenu e formulário com a mesma proposta.',
+      validar: 'Se o objetivo for visita presencial, usar "Solicitar uma visita" nos três lugares.'
+    },
+    'Preço do Móvel': {
+      antes: 'Card Móvel da Home diz "Planos a partir de R$ 49,90".',
+      depois: 'Mostra "a partir de R$ 49,00 para clientes de fibra", igual à página Móvel (Coprel Light).',
+      porque: 'Home e página Móvel mostram valores diferentes para o mesmo plano.',
+      validar: 'Confirmar valor e condição com o Comercial.'
+    },
+    'Planos no topo, 3 em destaque': {
+      antes: 'Os planos só aparecem depois das dobras "100% fibra" e "Por que escolher", num carrossel com 9 planos sem hierarquia.',
+      depois: 'Planos logo abaixo do banner. Três planos em destaque, cada um com o seu diferencial junto ao preço e ao "Assinar". O catálogo completo fica em "Ver todos os planos".',
+      porque: 'A prioridade é mostrar os serviços logo de cara.',
+      validar: 'Escolher com o Comercial os 3 planos por município e os textos de diferencial (os atuais são exemplo).'
+    },
+    'Explicação do Wi-Fi mesh': {
+      antes: 'O Wi-Fi mesh (C-Box) só é explicado nas Dúvidas frequentes, no fim da página.',
+      depois: 'Bloco "O que é Wi-Fi mesh?" logo abaixo dos planos, com link no card do Prime.',
+      porque: 'Sempre que um serviço como o Wi-Fi mesh for citado, explicar na mesma página.'
+    },
+    '"Ver todos os planos" e cidades': {
+      antes: 'Bloco "Conheça todos os nossos planos" tem só um botão "Assinar", que na verdade abre o catálogo.',
+      depois: 'Botão "Ver todos os planos", novo botão "Ver cidades atendidas" (busca de municípios em Abrangência) e "Fale com o atendimento" para consultar um endereço.',
+      porque: 'O nome do botão passa a dizer o que ele faz e a cobertura fica a um clique.'
+    },
+    '"Conhecer os adicionais"': {
+      antes: 'Botão "Conhecer" abaixo de Tocalivros, Qualifica, Security e Play.',
+      depois: 'Botão "Conhecer os adicionais".',
+      porque: 'Deixa claro para onde o link leva.'
+    },
+    'Cooperativismo + botão Sobre nós': {
+      antes: '"Por que escolher a Coprel Telecom?" fala de operadora regional, equipamentos e teste de 30 dias.',
+      depois: 'Abre com um parágrafo sobre cooperativismo (resultado reinvestido na rede, atendimento local e expansão) e ganha o botão "Conheça nossa história".',
+      porque: 'Mostrar o valor da Coprel além de uma empresa de telecomunicações qualquer.',
+      validar: 'Texto sugerido, a validar com Comunicação.'
+    },
+    'Título "Adicionais para o seu plano"': {
+      antes: 'Título da página: "Serviços digitais".',
+      depois: 'Título: "Adicionais para o seu plano".',
+      porque: 'Acompanha o novo nome no menu.'
+    },
+    'Preço da Fonte Nobreak': {
+      antes: 'Fonte Nobreak tem só o botão "Assinar", sem preço.',
+      depois: 'Mensalidade de R$ 19,90/mês junto ao "Assinar".',
+      porque: 'Quem chega na página vê o valor sem precisar perguntar.',
+      validar: 'Valor tirado da matéria do blog de out/2026. Confirmar com o Comercial.'
+    },
+    'Câmeras nos Adicionais': {
+      antes: 'Câmeras não aparecem na página, só têm página própria.',
+      depois: 'Bloco Câmeras "Acompanhe sua casa pelo celular" ao lado de Fonte Nobreak, Play e Security. "Assinar" abre o WhatsApp com mensagem pronta e "Ver modelos" leva à página Câmeras.',
+      porque: 'Todos os serviços em um lugar só, reforçando a robustez da operação.',
+      validar: 'O preço "a partir de R$ 31,90" não está no documento da agência; foi tirado da página Câmeras.'
+    },
+    'Link para a Fonte Nobreak': {
+      antes: 'Página Câmeras não menciona a Fonte Nobreak.',
+      depois: 'Bloco abaixo dos planos explicando que a Fonte Nobreak mantém câmeras e roteador ligados quando falta energia, com "Conhecer a Fonte Nobreak".',
+      porque: 'Quem compra câmera é público natural para a Fonte Nobreak.'
+    },
+    'Preço a confirmar (Home x Móvel)': {
+      antes: 'Coprel Light aparece a R$ 49,00 para clientes de fibra, mas a Home anuncia "a partir de R$ 49,90".',
+      depois: 'Valor mantido, com nota para conferir.',
+      porque: 'Os dois valores precisam bater ou a condição precisa estar explicada.',
+      validar: 'Confirmar valor e condição com o Comercial.'
+    },
+    'Planos no topo': {
+      antes: 'Planos aparecem depois de "Soluções personalizadas", "Nossa rede" e "Estrutura robusta".',
+      depois: 'Os três planos (profissionais, empresariais e corporativos) logo depois do banner.',
+      porque: 'Mesmo critério da internet residencial: mostrar a oferta primeiro.'
+    },
+    '"Indicado para..." em cada plano': {
+      antes: 'Descrições falam da qualidade da Coprel, mas podem soar vagas.',
+      depois: 'Cada plano ganha uma linha "Indicado para..." com tipos de negócio.',
+      porque: 'Gera identificação: a empresa se reconhece no plano.',
+      validar: 'Os tipos de negócio são exemplo; validar com o Comercial.'
+    },
+    'Botões e formulário: "Pedir contato"': {
+      antes: 'Botões "Falar com consultor" levam ao formulário "Agende uma visita".',
+      depois: 'Botões e formulário dizem "Pedir contato de um consultor" e o formulário mostra "Você escolheu: ...".',
+      porque: 'A mesma proposta do clique ao envio, e o consultor já sabe por onde começar a conversa.',
+      validar: 'Se o objetivo for visita, trocar por "Solicitar uma visita".'
+    },
+    'Atalhos: fatura e suporte': {
+      antes: 'A página abre com acesso a serviços digitais, Clube de Vantagens, Security e Play. Fatura e atendimento só aparecem depois.',
+      depois: 'Logo após o banner: "2ª via da fatura" (abre a Central do Assinante) e "Pedir suporte" (Discoprel 24h e WhatsApp).',
+      porque: 'São os motivos mais comuns de um cliente entrar na página.'
+    },
+    'Atalhos: upgrade e adicionais': {
+      antes: 'Não há caminho direto para melhorar o plano.',
+      depois: '"Melhorar meu plano" (WhatsApp com o Comercial) e "Conhecer os adicionais".',
+      porque: 'Aproveita a visita do cliente para gerar venda.'
+    },
+    'Da notícia à oferta': {
+      antes: 'A matéria termina com o número de WhatsApp.',
+      depois: 'Botão "Ver condições da Fonte Nobreak" levando à seção do produto em Adicionais.',
+      porque: 'Leva o leitor da notícia direto para a oferta.',
+      validar: 'O mesmo critério pode valer para outras matérias de produto.'
+    }
+  };
 
   /* ---------- registro das mudanças ---------- */
   // item(): cria a mudança; antes(): aponta o elemento original; depois(): marca o resultado
@@ -417,6 +535,7 @@
     var n = item('Cliente', 'Atalhos: fatura e suporte', 'Atalhos "2ª via da fatura" e "Pedir suporte" no início da página');
     var n2 = item('Cliente', 'Atalhos: upgrade e adicionais', 'Opções para quem já é cliente: "Melhorar meu plano" e "Conhecer os adicionais"');
     antes(n, login); // hoje o primeiro bloco depois do banner
+    antes(n2, login);
     var s = document.createElement('div');
     s.className = 'centro-menor pad-50';
     var a1 = document.createElement('div');
@@ -548,6 +667,7 @@
   var barra, painel, faixa, painelAberto = !QUADRO;
 
   function desenharUI() {
+    if (QUADRO) return; // na tela dividida a lista fica na coluna da direita
     var cor = modo === 'antes' ? AZUL : ROSA;
     if (!faixa) { faixa = document.createElement('div'); faixa.id = 'ag-faixa'; document.body.appendChild(faixa); }
     faixa.style.background = cor;
@@ -609,7 +729,34 @@
   });
 
   // A tela /comparar usa isto para mudar os quadros sem recarregar
-  window.__agencia = { irPara: irPara, modo: function () { return modo; } };
+  function alvoDe(n) {
+    var it = itens[n - 1];
+    if (!it) return null;
+    var lista = modo === 'antes' ? it.antes.concat(it.textoAntes) : it.depois.concat(it.textoDepois);
+    for (var i = 0; i < lista.length; i++) if (lista[i].offsetParent !== null || lista[i].getClientRects().length) return lista[i];
+    return lista.length ? document.querySelector('header') : null;
+  }
+  function focar(n) {
+    var el = alvoDe(n);
+    if (!el) return false;
+    var r = el.getBoundingClientRect();
+    var y = window.scrollY + r.top - Math.max(90, (window.innerHeight - r.height) / 2);
+    window.scrollTo({ top: Math.max(0, y), behavior: 'auto' });
+    el.classList.remove('ag-foco'); void el.offsetWidth; el.classList.add('ag-foco');
+    setTimeout(function () { el.classList.remove('ag-foco'); }, 1800);
+    return true;
+  }
+  window.__agencia = {
+    irPara: irPara,
+    modo: function () { return modo; },
+    focar: focar,
+    itens: function () {
+      return itens.map(function (it, i) {
+        var d = DET[it.rotulo] || {};
+        return { n: i + 1, secao: it.secao, rotulo: it.rotulo, texto: it.texto, antes: d.antes || '', depois: d.depois || it.texto, porque: d.porque || '', validar: d.validar || '', temAntes: !!(it.antes.length || it.textoAntes.length) };
+      });
+    }
+  };
 
   function iniciar() {
     aplicarDepois(); // aplica sempre para saber o que muda...

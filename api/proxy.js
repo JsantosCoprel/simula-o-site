@@ -6,6 +6,23 @@ const SITE = 'https://copreltelecom.com.br';
 const VERSAO = (process.env.VERCEL_GIT_COMMIT_SHA || 'dev').slice(0, 7);
 const SITE_RE = /https?:\/\/(?:www\.)?copreltelecom\.com\.br(?=[\/"'?#)\s]|$)/gi;
 
+// Roda no <head>, antes dos scripts do site:
+// 1) página aberta fora da tela dividida vai para /comparar
+// 2) os eventos de rolagem do site (troca de logo, círculos animados) passam a
+//    rodar no máximo uma vez por quadro de animação, o que tira a travada
+//    quando as duas páginas rolam juntas.
+const CABECA = `<script>(function(){
+if(window.top===window){location.replace('/comparar?p='+encodeURIComponent(location.pathname+location.search+location.hash));return;}
+var add=EventTarget.prototype.addEventListener;
+function leve(alvo){return function(t,fn,o){
+if(t==='scroll'&&typeof fn==='function'&&!fn.__agLeve){var pend=false,ev=null,orig=fn,self=this;
+fn=function(e){ev=e;if(pend)return;pend=true;requestAnimationFrame(function(){pend=false;orig.call(self,ev);});};
+fn.__agLeve=true;o=(o&&typeof o==='object')?Object.assign({},o,{passive:true}):{capture:!!o,passive:true};}
+return add.call(this,t,fn,o);};}
+window.addEventListener=leve(window);document.addEventListener=leve(document);
+})();</script>
+`;
+
 function transformar(html) {
   let h = html;
 
@@ -21,9 +38,12 @@ function transformar(html) {
   h = h.replace(/(src|href)=(["'])\s*(?:\.\.)?\/assets\//gi, '$1=$2' + SITE + '/assets/');
   h = h.replace(/url\((["']?)(?:\.\.)?\/assets\//gi, 'url($1' + SITE + '/assets/');
 
-  // Não indexar a simulação no Google
+  // O manifest precisa ser do mesmo domínio (senão o navegador bloqueia por CORS)
+  h = h.replace(/(<link[^>]*rel=["']manifest["'][^>]*href=["'])https:\/\/copreltelecom\.com\.br\/assets\//gi, '$1/assets/');
+
+  // Não indexar a simulação no Google + script que roda antes do site
   h = h.replace(/<meta name="(robots|googlebot)"[^>]*>/gi, '');
-  h = h.replace(/<head>/i, '<head>\n<meta name="robots" content="noindex, nofollow">');
+  h = h.replace(/<head>/i, '<head>\n<meta name="robots" content="noindex, nofollow">\n' + CABECA);
 
   // Formulários não enviam nada daqui
   h = h.replace(/<form\b/gi, '<form data-ag-bloqueado="1" onsubmit="alert(\'Simulação: formulários desativados.\');return false;"');
