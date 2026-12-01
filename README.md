@@ -21,12 +21,25 @@ Mostra o site atual da Coprel Telecom com os ajustes do documento
 | Endereço | O que mostra |
 | --- | --- |
 | `/comparar` | Antes e depois lado a lado, com rolagem sincronizada e visão de celular |
-| `/` , `/internet`, `/empresas`... | Qualquer página do site, com o painel rosa **Antes / Depois** |
+| `/` , `/internet`, `/empresas`... | Qualquer página do site, com o botão **Antes / Depois** no topo |
 | `?ag=antes` ou `?ag=depois` | Força o modo ao abrir um link (bom para mandar para alguém) |
 
-No painel de cada página aparece a lista de mudanças; clicar num item rola até ele.
-Os números rosa marcam o ponto alterado e as notas amarelas mostram o que ainda
-precisa de validação com o Comercial.
+### Como ler as marcações
+
+- **Depois (rosa):** cada mudança tem contorno rosa e etiqueta com número e nome.
+  Textos trocados no menu e nos botões ficam com fundo rosa.
+- **Antes (azul tracejado):** os mesmos pontos no site atual, com a etiqueta "Vai mudar: ...".
+- A troca entre Antes e Depois é instantânea, sem recarregar e sem perder a posição da página.
+  Atalho: tecla **A**.
+- O painel no canto lista as mudanças da página; clicar num item rola até ele.
+  "Destacar mudanças" liga e desliga as marcações para ver a página limpa.
+- Notas amarelas mostram o que ainda precisa de validação com o Comercial.
+
+### Velocidade
+
+- As páginas ficam em cache na Vercel por 10 minutos e são atualizadas em segundo plano.
+- A função roda em São Paulo (`gru1`), perto do servidor da Coprel.
+- Imagens e CSS são carregados direto do site da Coprel.
 
 ## Mudanças simuladas
 

@@ -2,6 +2,8 @@
 // na simulação (GTM, envio de formulários) e injeta o script da proposta.
 
 const SITE = 'https://copreltelecom.com.br';
+// muda a cada deploy, para o navegador não usar o script antigo
+const VERSAO = (process.env.VERCEL_GIT_COMMIT_SHA || 'dev').slice(0, 7);
 const SITE_RE = /https?:\/\/(?:www\.)?copreltelecom\.com\.br(?=[\/"'?#)\s]|$)/gi;
 
 function transformar(html) {
@@ -15,6 +17,10 @@ function transformar(html) {
   // (subdomínios como ecommerce.copreltelecom.com.br e portal. não são afetados)
   h = h.replace(SITE_RE, '');
 
+  // Imagens, CSS e ícones vêm direto do site da Coprel (sem passar pela Vercel)
+  h = h.replace(/(src|href)=(["'])\s*(?:\.\.)?\/assets\//gi, '$1=$2' + SITE + '/assets/');
+  h = h.replace(/url\((["']?)(?:\.\.)?\/assets\//gi, 'url($1' + SITE + '/assets/');
+
   // Não indexar a simulação no Google
   h = h.replace(/<meta name="(robots|googlebot)"[^>]*>/gi, '');
   h = h.replace(/<head>/i, '<head>\n<meta name="robots" content="noindex, nofollow">');
@@ -23,7 +29,7 @@ function transformar(html) {
   h = h.replace(/<form\b/gi, '<form data-ag-bloqueado="1" onsubmit="alert(\'Simulação: formulários desativados.\');return false;"');
 
   // Script da proposta
-  const inj = '<script src="/_ag/mudancas-agencia.js"></script>\n';
+  const inj = '<script src="/_ag/mudancas-agencia.js?v=' + VERSAO + '"></script>\n';
   const i = h.toLowerCase().lastIndexOf('</body>');
   h = i >= 0 ? h.slice(0, i) + inj + h.slice(i) : h + inj;
   return h;
@@ -71,7 +77,9 @@ module.exports = async (req, res) => {
   }
 
   const html = transformar(await r.text());
-  res.setHeader('Cache-Control', 'no-store');
+  // Cache na Vercel: a página abre na hora e é atualizada em segundo plano
+  // a cada 10 minutos, então os preços e planos continuam os do site real.
+  res.setHeader('Cache-Control', r.ok ? 'public, max-age=0, s-maxage=600, stale-while-revalidate=86400' : 'no-store');
   res.end(html);
 };
 

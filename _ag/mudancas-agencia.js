@@ -2,63 +2,79 @@
  * Coprel Telecom - simulação das propostas da agência
  * Aplica, por cima do site atual, os ajustes do documento
  * "COPREL - Análise e propostas site Telecom".
- * Não altera nada no servidor: só muda o que aparece no navegador.
+ *
+ * Como a troca Antes/Depois é instantânea:
+ * as mudanças são aplicadas com um MutationObserver gravando tudo o que foi
+ * alterado no DOM. "Antes" desfaz essas alterações na ordem inversa;
+ * "Depois" aplica de novo. Nada recarrega.
  */
 (function () {
   if (window.__agenciaAplicada) return;
   window.__agenciaAplicada = true;
 
-  var SITE = 'https://www.copreltelecom.com.br';
-  var LOCAL = window.__COPREL_LOCAL_PATH || null; // definido nas cópias locais
-  var PATH = (LOCAL || location.pathname).replace(/\/+$/, '') || '/';
+  var SITE = 'https://copreltelecom.com.br';
+  var PATH = location.pathname.replace(/\/+$/, '') || '/';
   var WHATS = '558000390039';
   var STORE = 'coprel_agencia_modo';
 
-  var LOCAIS = { '/': 'index.html', '/empresas': 'empresas.html', '/cliente': 'cliente.html', '/blog': 'blog.html', '/quem-somos': 'quem-somos.html' };
+  // Nos quadros da tela /comparar o modo fica preso ao nome da janela
+  var QUADRO = window.name === 'ag-antes' ? 'antes' : window.name === 'ag-depois' ? 'depois' : null;
 
-  function url(p) {
-    if (!LOCAL) return p;
-    var base = p.split('#')[0] || '/';
-    var hash = p.indexOf('#') >= 0 ? p.slice(p.indexOf('#')) : '';
-    if (LOCAIS[base]) return LOCAIS[base] + hash;
-    return SITE + p;
-  }
+  function url(p) { return p; }
   function wa(msg) { return 'https://api.whatsapp.com/send?phone=+' + WHATS + '&text=' + encodeURIComponent(msg); }
 
-  // Nos quadros da tela /comparar o modo fica preso ao nome da janela,
-  // e continua valendo quando se navega dentro do quadro.
-  var QUADRO = window.name === 'ag-antes' ? 'antes' : window.name === 'ag-depois' ? 'depois' : null;
-  function getModo() {
+  function modoInicial() {
     if (QUADRO) return QUADRO;
     var q = /[?&]ag=(antes|depois)/.exec(location.search);
-    if (q) { try { localStorage.setItem(STORE, q[1]); } catch (e) {} return q[1]; }
+    if (q) { salvaModo(q[1]); return q[1]; }
     try { return localStorage.getItem(STORE) || 'depois'; } catch (e) { return 'depois'; }
   }
-  function setModo(m) {
-    try { localStorage.setItem(STORE, m); } catch (e) {}
-    location.href = location.pathname + location.hash;
-  }
-
-  var modo = getModo();
-  var mudancas = [];
+  function salvaModo(m) { try { localStorage.setItem(STORE, m); } catch (e) {} }
 
   /* ---------- estilos ---------- */
+  var ROSA = '#ff2e74', AZUL = '#1d6fe0';
   var css = document.createElement('style');
+  css.id = 'ag-css';
   css.textContent = [
-    '.ag-tag{position:absolute;top:-12px;left:-12px;z-index:50;background:#ff3d7f;color:#fff;font:700 12px/1 system-ui,sans-serif;border-radius:999px;min-width:26px;height:26px;padding:0 7px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.25);cursor:help}',
-    'body.ag-sem-marcas .ag-tag,body.ag-sem-marcas .ag-nota{display:none!important}',
-    '.ag-nota{display:inline-block;margin-top:6px;background:#fff3cd;color:#6b4e00;border:1px dashed #e0b200;border-radius:8px;padding:4px 8px;font:500 12px/1.3 system-ui,sans-serif}',
-    '#ag-painel{position:fixed;left:16px;bottom:16px;z-index:99999;width:300px;max-height:70vh;display:flex;flex-direction:column;background:#fff;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.25);font:14px/1.35 system-ui,sans-serif;color:#1d1d1d;overflow:hidden}',
-    '#ag-painel header{all:unset;display:block;background:#ff3d7f;color:#fff;padding:10px 14px;font-weight:700;cursor:pointer}',
+    /* depois: o que mudou */
+    '.ag-mudou{outline:3px solid ' + ROSA + '!important;outline-offset:6px;border-radius:14px;box-shadow:0 0 0 10px rgba(255,46,116,.10)!important;animation:agPulso 1.6s ease-out 2}',
+    '@keyframes agPulso{0%{box-shadow:0 0 0 0 rgba(255,46,116,.55)}100%{box-shadow:0 0 0 22px rgba(255,46,116,0)}}',
+    '.ag-texto{background:rgba(255,46,116,.16)!important;box-shadow:inset 0 -3px 0 ' + ROSA + '!important;border-radius:6px}',
+    /* antes: o que vai mudar */
+    '.ag-vai{outline:3px dashed ' + AZUL + '!important;outline-offset:6px;border-radius:14px;box-shadow:0 0 0 10px rgba(29,111,224,.08)!important}',
+    '.ag-vai-texto{background:rgba(29,111,224,.14)!important;box-shadow:inset 0 -3px 0 ' + AZUL + '!important;border-radius:6px}',
+    /* etiquetas */
+    '.ag-tag{position:absolute;top:-16px;left:10px;z-index:60;display:inline-flex;align-items:center;gap:6px;max-width:min(92%,420px);padding:5px 12px 5px 5px;border-radius:999px;color:#fff;font:700 12.5px/1.2 system-ui,-apple-system,Segoe UI,sans-serif;letter-spacing:.1px;box-shadow:0 3px 10px rgba(0,0,0,.22);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;text-transform:none}',
+    '.ag-tag b{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;border-radius:999px;background:#fff;font-size:12px}',
+    '.ag-tag.dep{background:' + ROSA + '}.ag-tag.dep b{color:' + ROSA + '}',
+    '.ag-tag.ant{background:' + AZUL + '}.ag-tag.ant b{color:' + AZUL + '}',
+    '.ag-nota{display:inline-block;margin-top:8px;background:#fff3cd;color:#6b4e00;border:1px dashed #e0b200;border-radius:8px;padding:4px 8px;font:500 12px/1.3 system-ui,sans-serif}',
+    'body.ag-limpo .ag-tag,body.ag-limpo .ag-nota{display:none!important}',
+    'body.ag-limpo .ag-mudou,body.ag-limpo .ag-vai{outline:none!important;box-shadow:none!important;animation:none}',
+    'body.ag-limpo .ag-texto,body.ag-limpo .ag-vai-texto{background:none!important;box-shadow:none!important}',
+    /* barra de modo */
+    '#ag-barra{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:100000;display:flex;align-items:center;gap:4px;padding:4px;border-radius:999px;background:#fff;box-shadow:0 8px 26px rgba(0,0,0,.28);font:700 14px/1 system-ui,-apple-system,Segoe UI,sans-serif}',
+    '#ag-barra button{border:0;border-radius:999px;padding:10px 18px;cursor:pointer;font:inherit;background:transparent;color:#4b5563;transition:background .15s,color .15s}',
+    '#ag-barra button.on[data-m=antes]{background:' + AZUL + ';color:#fff}',
+    '#ag-barra button.on[data-m=depois]{background:' + ROSA + ';color:#fff}',
+    '#ag-barra .sep{font-weight:500;font-size:12px;color:#6b7280;padding:0 8px 0 6px;white-space:nowrap}',
+    '#ag-barra a{color:#002b5c;font-size:12px;padding:0 12px 0 4px;white-space:nowrap}',
+    '@media (max-width:640px){#ag-barra{top:auto;bottom:12px}#ag-barra .sep,#ag-barra a{display:none}}',
+    /* faixa de cor no topo indicando o modo */
+    '#ag-faixa{position:fixed;left:0;right:0;top:0;height:5px;z-index:100000;pointer-events:none}',
+    /* painel */
+    '#ag-painel{position:fixed;left:16px;bottom:16px;z-index:99999;width:320px;max-height:62vh;display:flex;flex-direction:column;background:#fff;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.25);font:14px/1.35 system-ui,-apple-system,Segoe UI,sans-serif;color:#1d1d1d;overflow:hidden}',
+    '#ag-painel .ag-cab{display:flex;justify-content:space-between;align-items:center;color:#fff;padding:10px 14px;font-weight:700;cursor:pointer}',
     '#ag-painel .ag-corpo{padding:10px 14px;overflow:auto}',
-    '#ag-painel .ag-seg{display:flex;gap:6px;margin-bottom:8px}',
-    '#ag-painel .ag-seg button{flex:1;border:1px solid #ccc;background:#f5f5f5;border-radius:999px;padding:6px;cursor:pointer;font-weight:600}',
-    '#ag-painel .ag-seg button.on{background:#002b5c;color:#fff;border-color:#002b5c}',
-    '#ag-painel ol{margin:6px 0 0;padding-left:20px}',
-    '#ag-painel li{margin:4px 0;cursor:pointer}',
-    '#ag-painel li:hover{text-decoration:underline}',
+    '#ag-painel ol{margin:6px 0 0;padding-left:0;list-style:none}',
+    '#ag-painel li{display:flex;gap:8px;margin:6px 0;cursor:pointer;align-items:flex-start}',
+    '#ag-painel li:hover span{text-decoration:underline}',
+    '#ag-painel li b{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;border-radius:999px;color:#fff;font-size:12px}',
+    '#ag-painel li small{display:block;color:#6b7280}',
     '#ag-painel.min .ag-corpo{display:none}',
-    '#ag-painel .ag-comp{display:block;text-align:center;margin:0 0 8px;font-weight:700;color:#002b5c;text-decoration:underline}',
+    '#ag-painel label{display:flex;gap:6px;align-items:center;margin-bottom:6px;cursor:pointer}',
+    '@media (max-width:640px){#ag-painel{width:calc(100% - 32px);bottom:70px}}',
+    /* componentes novos */
     '.ag-destaques{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px;margin-top:10px}',
     '.ag-destaques .card-planos{margin:0;height:100%}',
     '.ag-dif{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:#f2f4f7;font-size:14px;line-height:1.35;color:#333;text-align:left}',
@@ -77,11 +93,7 @@
   /* ---------- utilidades ---------- */
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
-  function porTexto(sel, txt, r) {
-    return $$(sel, r).filter(function (e) { return e.textContent.replace(/\s+/g, ' ').trim().toLowerCase() === txt.toLowerCase(); });
-  }
   function trocaTextoInicial(el, novo) {
-    // troca só o primeiro nó de texto (mantém ícones dentro do botão)
     for (var i = 0; i < el.childNodes.length; i++) {
       var n = el.childNodes[i];
       if (n.nodeType === 3 && n.textContent.trim()) { n.textContent = novo + ' '; return; }
@@ -89,53 +101,69 @@
     el.insertBefore(document.createTextNode(novo + ' '), el.firstChild);
   }
   function seta(cor) {
-    var mapa = { amarelo: ['icon-boll-amarelo', 'flecha-branco'], branco: ['icon-boll-branco', 'flecha-amarelo'], azul: ['icon-boll', 'flecha-azul-escuro'], brancoAzul: ['icon-boll-branco', 'flecha-azul-escuro'] };
+    var mapa = { amarelo: ['icon-boll-amarelo', 'flecha-branco'], branco: ['icon-boll-branco', 'flecha-amarelo'], azul: ['icon-boll', 'flecha-azul-escuro'] };
     var m = mapa[cor];
-    return '<div class="' + m[0] + '"><img src="' + (LOCAL ? SITE : '') + '/assets/svg/' + m[1] + '.svg" class="icon-flecha" alt=""></div>';
+    return '<div class="' + m[0] + '"><img src="' + SITE + '/assets/svg/' + m[1] + '.svg" class="icon-flecha" alt=""></div>';
   }
-  function marca(el, secao, texto) {
-    if (!el) return;
-    mudancas.push({ secao: secao, texto: texto, el: el });
-    var n = mudancas.length;
-    if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
-    var t = document.createElement('span');
-    t.className = 'ag-tag';
-    t.textContent = n;
-    t.title = secao + ': ' + texto;
-    el.insertBefore(t, el.firstChild);
-  }
-  function global(secao, texto) { mudancas.push({ secao: secao, texto: texto, el: null }); }
   function nota(txt) { var s = document.createElement('div'); s.className = 'ag-nota'; s.textContent = txt; return s; }
+  function tag(tipo, n, rotulo) {
+    var t = document.createElement('span');
+    t.className = 'ag-tag ' + tipo;
+    t.innerHTML = '<b>' + n + '</b>';
+    t.appendChild(document.createTextNode(rotulo));
+    return t;
+  }
+  function relativo(el) { if (getComputedStyle(el).position === 'static') el.style.position = 'relative'; }
+
+  /* ---------- registro das mudanças ---------- */
+  // item(): cria a mudança; antes(): aponta o elemento original; depois(): marca o resultado
+  var itens = [];
+  function item(secao, rotulo, texto) {
+    itens.push({ secao: secao, rotulo: rotulo, texto: texto, antes: [], depois: [], textoAntes: [], textoDepois: [] });
+    return itens.length;
+  }
+  function antes(n, el, soTexto) { if (el) itens[n - 1][soTexto ? 'textoAntes' : 'antes'].push(el); }
+  function depois(n, el) {
+    if (!el) return;
+    var it = itens[n - 1];
+    it.depois.push(el);
+    el.classList.add('ag-mudou');
+    if (it.depois.length === 1) { relativo(el); el.insertBefore(tag('dep', n, it.rotulo), el.firstChild); }
+  }
+  function depoisTexto(n, el) { if (el) { itens[n - 1].textoDepois.push(el); el.classList.add('ag-texto'); } }
 
   /* ---------- mudanças globais (menu e rodapé) ---------- */
   function aplicaGlobal() {
-    var n1 = 0;
-    $$('a[href$="/servicos-digitais"]').forEach(function (a) {
-      if (/servi[cç]os digitais/i.test(a.textContent)) { a.textContent = 'adicionais'; a.title = 'adicionais'; n1++; }
-    });
-    if (n1) global('Pra você', 'Menu e rodapé: "serviços digitais" passa a ser "adicionais"');
-
-    var n2 = 0;
-    $$('button').forEach(function (b) { if (b.textContent.trim() === 'Empresas') { b.textContent = 'Pra sua empresa'; n2++; } });
-    $$('footer p').forEach(function (p) { if (p.textContent.trim() === 'Empresas') { p.textContent = 'Pra sua empresa'; n2++; } });
-    if (n2) global('Pra sua empresa', 'Cabeçalho e rodapé: "Empresas" passa a ser "Pra sua empresa"');
-
-    var n3 = 0;
-    $$('a[href$="#agende-visita"]').forEach(function (a) {
-      if (/agende uma visita/i.test(a.textContent)) { a.textContent = 'pedir contato de um consultor'; a.title = a.textContent; n3++; }
-    });
-    if (n3) global('Pra sua empresa', 'Submenu: "agende uma visita" passa a ser "pedir contato de um consultor"');
+    var a1 = $$('a[href$="/servicos-digitais"]').filter(function (a) { return /servi[cç]os digitais/i.test(a.textContent); });
+    if (a1.length) {
+      var n1 = item('Pra você', 'Menu: "Adicionais"', 'Menu e rodapé: "serviços digitais" passa a ser "adicionais"');
+      a1.forEach(function (a) { antes(n1, a, true); a.textContent = 'adicionais'; a.title = 'adicionais'; depoisTexto(n1, a); });
+    }
+    var b2 = $$('button').filter(function (b) { return b.textContent.trim() === 'Empresas'; })
+      .concat($$('footer p').filter(function (p) { return p.textContent.trim() === 'Empresas'; }));
+    if (b2.length) {
+      var n2 = item('Pra sua empresa', 'Menu: "Pra sua empresa"', 'Cabeçalho e rodapé: "Empresas" passa a ser "Pra sua empresa"');
+      b2.forEach(function (b) { antes(n2, b, true); b.textContent = 'Pra sua empresa'; depoisTexto(n2, b); });
+    }
+    var a3 = $$('a[href$="#agende-visita"]').filter(function (a) { return /agende uma visita/i.test(a.textContent); });
+    if (a3.length) {
+      var n3 = item('Pra sua empresa', 'Submenu: "Pedir contato"', 'Submenu: "agende uma visita" passa a ser "pedir contato de um consultor"');
+      a3.forEach(function (a) { antes(n3, a, true); a.textContent = 'pedir contato de um consultor'; a.title = a.textContent; depoisTexto(n3, a); });
+    }
   }
 
   /* ---------- Home ---------- */
   function home() {
-    var lbl = document.querySelector('label[for="movel"] .descricao-conexao p');
-    if (lbl) {
-      lbl.innerHTML = 'Planos a partir <br>de R$ 49,00<br><span style="font-size:14px;font-weight:400">para clientes de fibra</span>';
-      var box = lbl.parentElement;
-      box.appendChild(nota('Confirmar com o Comercial: Home dizia R$ 49,90 e a página Móvel mostra R$ 49,00'));
-      marca(box, 'Pra você', 'Preço da telefonia móvel alinhado com a página Móvel (valor e condição a confirmar)');
-    }
+    var lbl = $('label[for="movel"] .descricao-conexao p');
+    if (!lbl) return;
+    var box = lbl.parentElement;
+    var n = item('Pra você', 'Preço do Móvel', 'Preço da telefonia móvel alinhado com a página Móvel (valor e condição a confirmar)');
+    antes(n, box);
+    lbl.innerHTML = 'Planos a partir <br>de R$ 49,00<br><span style="font-size:14px;font-weight:400">para clientes de fibra</span>';
+    box.appendChild(nota('Confirmar com o Comercial: Home dizia R$ 49,90 e a página Móvel mostra R$ 49,00'));
+    depois(n, box);
+    // o card do Móvel fica fechado; abre para a mudança aparecer
+    var r = document.getElementById('movel'); if (r) r.checked = true;
   }
 
   /* ---------- Internet ---------- */
@@ -149,9 +177,7 @@
     var planos = $('#planosinternet');
     var conhece = $('.conheceplanos');
     if (banner && planos) {
-      banner.parentNode.insertBefore(planos, banner.nextSibling);
-      if (conhece) planos.parentNode.insertBefore(conhece, planos.nextSibling);
-
+      var carrossel = $('.sliderplanos', planos);
       var cards = $$('.card-planos', planos).filter(function (c) { return !c.closest('.cloned'); });
       var escolhidos = DIFS.map(function (d) {
         var c = cards.filter(function (x) { var h = x.querySelector('h3'); return h && h.textContent.replace('(COMBO)', '').trim() === d.nome; })[0];
@@ -165,8 +191,11 @@
         return k;
       }).filter(Boolean);
 
-      var carrossel = $('.sliderplanos', planos);
       if (escolhidos.length && carrossel) {
+        var n = item('Pra você', 'Planos no topo, 3 em destaque', 'Planos de internet logo abaixo do banner, com 3 opções em destaque e o diferencial de cada uma junto ao preço');
+        antes(n, planos);
+        banner.parentNode.insertBefore(planos, banner.nextSibling);
+        if (conhece) planos.parentNode.insertBefore(conhece, planos.nextSibling);
         var grade = document.createElement('div');
         grade.className = 'ag-destaques';
         escolhidos.forEach(function (k) { grade.appendChild(k); });
@@ -175,8 +204,10 @@
         var t = $('h2', planos);
         if (t) t.innerHTML = 'ESCOLHA SEU PLANO<br><span class="subtitulo bold">Os mais indicados pra você</span>';
         grade.parentNode.insertBefore(nota('Exemplo: os 3 planos e os textos de cada um seriam definidos com o Comercial para cada município'), grade.nextSibling);
-        marca(planos, 'Pra você', 'Planos de internet logo abaixo do banner, com 3 opções em destaque e o diferencial de cada uma junto ao preço');
+        depois(n, grade);
 
+        var n2 = item('Pra você', 'Explicação do Wi-Fi mesh', 'Explicação do Wi-Fi mesh na mesma página dos planos que o mencionam');
+        antes(n2, $$('#duvidas .accordion-item').filter(function (i) { return /C-box/i.test(i.textContent); })[0]);
         var mesh = document.createElement('div');
         mesh.id = 'ag-mesh';
         mesh.className = 'ag-mesh';
@@ -184,13 +215,16 @@
           '<div class="txt-menor txt-cinza"><p>É o C-Box, o serviço de Wi-Fi mesh da Coprel Telecom. Ele usa mais de um ponto de Wi-Fi espalhado pela casa e cria uma única rede para todo o espaço. Assim o sinal chega com qualidade aos cômodos mais distantes e em lugares com paredes e barreiras, sem precisar trocar de rede ao andar pela casa.</p></div>';
         var letras = $('.letrasmenores', planos);
         (letras || grade).parentNode.insertBefore(mesh, letras || grade.nextSibling);
-        marca(mesh, 'Pra você', 'Explicação do Wi-Fi mesh na mesma página dos planos que o mencionam');
+        depois(n2, mesh);
       }
     }
 
     if (conhece) {
       var btn = $('a[href="/assinar"]', conhece);
       if (btn) {
+        var n3 = item('Pra você', '"Ver todos os planos" e cidades', '"Assinar" vira "Ver todos os planos"; novo botão "Ver cidades atendidas" e caminho para consultar endereço');
+        var card = conhece.querySelector('.card-conheceplanos') || conhece;
+        antes(n3, card);
         trocaTextoInicial(btn, 'Ver todos os planos');
         btn.title = 'Ver todos os planos';
         var wrap = btn.parentElement;
@@ -203,21 +237,19 @@
         wrap.appendChild(cid);
         var end = document.createElement('p');
         end.className = 'txt-medio txt-azul-escuro mt-3 mb-0';
-        end.style.width = '100%';
-        end.style.textAlign = 'right';
+        end.style.cssText = 'width:100%;text-align:right';
         end.innerHTML = 'Quer confirmar um endereço específico? <a class="bold" target="_blank" href="' + wa('Olá! Quero saber se a Coprel Telecom atende o meu endereço.') + '">Fale com o atendimento</a>';
         wrap.appendChild(end);
-        var tit = $('h2', conhece);
-        if (tit) tit.innerHTML = 'Conheça todos os <br class="remove-conheceplanos">nossos planos';
-        marca(conhece.querySelector('.card-conheceplanos') || conhece, 'Pra você', '"Assinar" vira "Ver todos os planos"; novo botão "Ver cidades atendidas" e caminho para consultar endereço');
+        depois(n3, card);
       }
     }
 
     var conh = $('.beneficiosinternet a[href="/servicos-digitais"]');
     if (conh) {
-      conh.href = url('/servicos-digitais');
+      var n4 = item('Pra você', '"Conhecer os adicionais"', 'Link "Conhecer" passa a ser "Conhecer os adicionais"');
+      antes(n4, conh.parentElement);
       trocaTextoInicial(conh, 'Conhecer os adicionais');
-      marca(conh.parentElement, 'Pra você', 'Link "Conhecer" passa a ser "Conhecer os adicionais"');
+      depois(n4, conh.parentElement);
     }
 
     var porque = $$('h2').filter(function (h) { return /Por que escolher/i.test(h.textContent); })[0];
@@ -225,6 +257,8 @@
       var box = porque.parentElement;
       var txt = box.querySelector('.centro-txt');
       if (txt) {
+        var n5 = item('Sobre nós', 'Cooperativismo + botão Sobre nós', 'Cooperativismo como argumento de venda em "Por que escolher a Coprel Telecom?", com botão para Sobre nós');
+        antes(n5, box);
         var p = document.createElement('p');
         p.innerHTML = '<strong>A Coprel Telecom é uma cooperativa.</strong> Fazemos parte da Coprel e seguimos os princípios do cooperativismo: o nosso resultado é reinvestido na melhoria da infraestrutura, no atendimento local e na expansão da cobertura para pequenos municípios e áreas rurais.';
         txt.insertBefore(p, txt.firstChild);
@@ -235,7 +269,7 @@
         b.innerHTML = 'Conheça nossa história ' + seta('amarelo');
         txt.parentNode.insertBefore(b, txt.nextSibling);
         txt.parentNode.insertBefore(nota('Texto sugerido, a validar com Comunicação'), b.nextSibling);
-        marca(box, 'Sobre nós', 'Cooperativismo como argumento de venda em "Por que escolher a Coprel Telecom?", com botão para Sobre nós');
+        depois(n5, box);
       }
     }
   }
@@ -243,7 +277,12 @@
   /* ---------- Serviços digitais -> Adicionais ---------- */
   function adicionais() {
     var h = $$('h1').filter(function (e) { return e.textContent.trim() === 'Serviços digitais'; })[0];
-    if (h) { h.textContent = 'Adicionais para o seu plano'; marca(h.parentElement, 'Pra você', 'Título da página: "Adicionais para o seu plano"'); }
+    if (h) {
+      var n = item('Pra você', 'Título "Adicionais para o seu plano"', 'Título da página: "Adicionais para o seu plano"');
+      antes(n, h.parentElement);
+      h.textContent = 'Adicionais para o seu plano';
+      depois(n, h.parentElement);
+    }
     document.title = document.title.replace(/Serviços digitais/i, 'Adicionais');
 
     var nb = $$('h1').filter(function (e) { return e.textContent.trim() === 'Fonte Nobreak'; })[0];
@@ -252,31 +291,32 @@
     bloco.id = 'fonte-nobreak';
     var btn = $('a.btn-branco', bloco);
     if (btn) {
+      var n2 = item('Pra você', 'Preço da Fonte Nobreak', 'Valor da mensalidade da Fonte Nobreak junto ao botão "Assinar"');
+      antes(n2, btn.parentElement);
       var preco = document.createElement('p');
       preco.className = 'txt-maior txt-cinza-escuro bold mb-2';
       preco.innerHTML = 'R$ 19,90<span class="regular">/mês</span>';
       btn.parentNode.insertBefore(preco, btn);
-      marca(btn.parentElement, 'Pra você', 'Valor da mensalidade da Fonte Nobreak junto ao botão "Assinar"');
+      depois(n2, btn.parentElement);
     }
 
+    var n3 = item('Pra você', 'Câmeras nos Adicionais', 'Câmeras também nos Adicionais: "Assinar" abre o WhatsApp e "Ver modelos" leva à página Câmeras');
     var cam = bloco.cloneNode(true);
     cam.id = 'cameras-adicionais';
     $$('.ag-tag', cam).forEach(function (t) { t.remove(); });
+    $$('.ag-mudou', cam).forEach(function (t) { t.classList.remove('ag-mudou'); });
     var linhas = $$('.row', cam);
     if (linhas[1]) linhas[1].remove();
     var img = $('img', cam);
     if (img) { img.src = SITE + '/assets/banners/1slidecamerasdesk.jpg'; img.alt = 'Câmeras Coprel Telecom'; img.style.borderRadius = '30px'; }
     $('h1', cam).textContent = 'Câmeras';
-    var txtc = $('.centro-txt', cam);
-    txtc.innerHTML = '<p><b>Acompanhe sua casa pelo celular.</b> Câmeras inteligentes Wi-Fi com visão noturna, alerta de movimento e gravação em nuvem. Nossa equipe instala e configura o aplicativo pra você.</p>' +
+    $('.centro-txt', cam).innerHTML = '<p><b>Acompanhe sua casa pelo celular.</b> Câmeras inteligentes Wi-Fi com visão noturna, alerta de movimento e gravação em nuvem. Nossa equipe instala e configura o aplicativo pra você.</p>' +
       '<p class="txt-maior txt-cinza-escuro bold mb-2">A partir de R$ 31,90<span class="regular">/mês por câmera</span></p>' +
       '<div class="ag-btns" style="justify-content:flex-start">' +
       '<a class="btn-branco a-tam" target="_blank" title="Assinar câmeras" href="' + wa('Oi! Quero assinar o serviço de câmeras. Podem me ajudar a escolher o modelo?') + '">Assinar ' + seta('amarelo') + '</a>' +
       '<a class="btn-semborda a-auto" title="Ver modelos de câmeras" href="' + url('/cameras') + '">Ver modelos ' + seta('azul') + '</a></div>';
     bloco.parentNode.insertBefore(cam, bloco.nextSibling);
-    marca(cam, 'Pra você', 'Câmeras também nos Adicionais: "Assinar" abre o WhatsApp e "Ver modelos" leva à página Câmeras');
-
-    if (location.hash) { var alvo = document.getElementById(location.hash.slice(1)); if (alvo) setTimeout(function () { alvo.scrollIntoView(); }, 300); }
+    depois(n3, cam);
   }
 
   /* ---------- Câmeras ---------- */
@@ -284,13 +324,15 @@
     var notaV = $$('#planoscameras p').filter(function (p) { return /Valores mensais por c[aâ]mera/i.test(p.textContent); })[0];
     var ancora = notaV ? notaV.closest('.letrasmenores') || notaV : $('#planoscameras');
     if (!ancora) return;
+    var n = item('Pra você', 'Link para a Fonte Nobreak', 'Link "Conhecer a Fonte Nobreak" na página Câmeras, com a explicação do produto');
+    antes(n, ancora);
     var b = document.createElement('div');
     b.className = 'internetvia bg-azul-escuro mt-4';
     b.innerHTML = '<h3 class="mediosubtitulo txt-branco bold mb-3">Faltou energia? Sua câmera pode continuar ligada.</h3>' +
       '<div class="txt-medio txt-branco mb-3"><p>A Fonte Nobreak tem bateria interna e mantém equipamentos compatíveis, como câmeras e roteadores, ligados temporariamente quando falta energia.</p></div>' +
       '<a class="btn-amarelo a-auto" href="' + url('/servicos-digitais#fonte-nobreak') + '" title="Conhecer a Fonte Nobreak">Conhecer a Fonte Nobreak ' + seta('branco') + '</a>';
     ancora.parentNode.insertBefore(b, ancora.nextSibling);
-    marca(b, 'Pra você', 'Link "Conhecer a Fonte Nobreak" na página Câmeras, com a explicação do produto');
+    depois(n, b);
   }
 
   /* ---------- Móvel ---------- */
@@ -298,9 +340,11 @@
     var light = $$('#planosmovel h3').filter(function (h) { return /COPREL LIGHT/i.test(h.textContent); })[0];
     if (!light) return;
     var card = light.closest('.card-planos') || light.parentElement.parentElement;
+    var n = item('Pra você', 'Preço a confirmar (Home x Móvel)', 'Divergência de preço com a Home (R$ 49,00 x R$ 49,90) a confirmar');
+    antes(n, card);
     var preco = $$('p', card).filter(function (p) { return /R\$/.test(p.textContent); })[0];
     if (preco) preco.parentNode.insertBefore(nota('Home anuncia "a partir de R$ 49,90". Confirmar valor e condição com o Comercial'), preco.nextSibling);
-    marca(card, 'Pra você', 'Divergência de preço com a Home (R$ 49,00 x R$ 49,90) a confirmar');
+    depois(n, card);
   }
 
   /* ---------- Empresas -> Pra sua empresa ---------- */
@@ -309,51 +353,58 @@
     'Planos empresariais': 'Indicado para lojas, comércios e micro e pequenas empresas',
     'Planos corporativos': 'Indicado para indústrias, cooperativas e empresas com filiais'
   };
+  var alterarOriginal = null;
   function empresas() {
     var banner = $('.sliderempresas');
-    var cardsBloco = ($('.card-planoperso') || {}).closest ? $('.card-planoperso').closest('.centro-menor.pad-50') : null;
-    if (banner && cardsBloco) {
-      banner.parentNode.insertBefore(cardsBloco, banner.nextSibling);
-      marca(cardsBloco, 'Pra sua empresa', 'Planos logo depois do banner, antes da apresentação da rede');
-    }
-    $$('.card-planoperso').forEach(function (c) {
-      var h = $('h2', c);
-      var k = h && h.textContent.trim();
-      if (k && INDICADO[k]) {
-        var d = document.createElement('div');
-        d.className = 'ag-indicado txt-branco';
-        d.textContent = INDICADO[k];
-        h.parentNode.insertBefore(d, h.nextSibling);
-      }
-    });
     var primeiro = $('.card-planoperso');
+    var bloco = primeiro ? primeiro.closest('.centro-menor.pad-50') : null;
+    if (banner && bloco) {
+      var n = item('Pra sua empresa', 'Planos no topo', 'Planos logo depois do banner, antes da apresentação da rede');
+      antes(n, bloco);
+      banner.parentNode.insertBefore(bloco, banner.nextSibling);
+      depois(n, bloco);
+    }
     if (primeiro) {
+      var n2 = item('Pra sua empresa', '"Indicado para..." em cada plano', 'Cada plano lista os tipos de negócio que costumam usá-lo');
+      antes(n2, primeiro);
+      $$('.card-planoperso').forEach(function (c) {
+        var h = $('h2', c);
+        var k = h && h.textContent.trim();
+        if (k && INDICADO[k]) {
+          var d = document.createElement('div');
+          d.className = 'ag-indicado txt-branco';
+          d.textContent = INDICADO[k];
+          h.parentNode.insertBefore(d, h.nextSibling);
+        }
+      });
       primeiro.parentElement.parentElement.parentElement.appendChild(nota('Exemplos de "Indicado para" a validar com o Comercial'));
-      marca(primeiro, 'Pra sua empresa', 'Cada plano lista os tipos de negócio que costumam usá-lo');
+      depois(n2, primeiro);
     }
 
     var botoes = $$('a').filter(function (a) { return /Falar com consultor/i.test(a.textContent) && /agende-visita/.test(a.getAttribute('href') || ''); });
-    botoes.forEach(function (a) { trocaTextoInicial(a, 'Pedir contato de um consultor'); a.title = 'Pedir contato de um consultor'; });
-
     var form = $('#agende-visita');
-    if (form) {
-      var t = $('h1', form);
-      if (t) t.innerHTML = '<span class="subsubtitulo regular">(SOLUÇÕES EMPRESARIAIS)</span><br>PEDIR CONTATO DE UM CONSULTOR';
-      var f = $('form', form);
-      var esc = document.createElement('p');
-      esc.className = 'ag-escolha';
-      esc.innerHTML = 'Você escolheu: <strong id="ag-plano-escolhido">' + (($('#plano') || {}).value || 'Soluções empresariais') + '</strong>';
-      if (f) f.parentNode.insertBefore(esc, f);
-      var orig = window.alterarTexto;
-      window.alterarTexto = function (v) {
-        if (orig) orig(v); else { var p = document.getElementById('plano'); if (p) p.value = v; }
-        var s = document.getElementById('ag-plano-escolhido'); if (s) s.textContent = v;
-      };
-      $$('[onclick^="alterarTexto"]').forEach(function (a) {
-        var m = /alterarTexto\('([^']+)'\)/.exec(a.getAttribute('onclick'));
-        if (m) a.addEventListener('click', function () { window.alterarTexto(m[1]); });
-      });
-      marca(form.querySelector('.bg-cinza') || form, 'Pra sua empresa', 'Botões, submenu e formulário com a mesma proposta ("Pedir contato de um consultor") e o plano escolhido aparece no formulário');
+    if (botoes.length || form) {
+      var n3 = item('Pra sua empresa', 'Botões e formulário: "Pedir contato"', 'Botões, submenu e formulário com a mesma proposta ("Pedir contato de um consultor") e o plano escolhido aparece no formulário');
+      botoes.forEach(function (a) { antes(n3, a, true); trocaTextoInicial(a, 'Pedir contato de um consultor'); a.title = 'Pedir contato de um consultor'; depoisTexto(n3, a); });
+      if (form) {
+        var caixa = form.querySelector('.bg-cinza') || form;
+        antes(n3, caixa);
+        var t = $('h1', form);
+        if (t) t.innerHTML = '<span class="subsubtitulo regular">(SOLUÇÕES EMPRESARIAIS)</span><br>PEDIR CONTATO DE UM CONSULTOR';
+        var f = $('form', form);
+        var esc = document.createElement('p');
+        esc.className = 'ag-escolha';
+        esc.innerHTML = 'Você escolheu: <strong id="ag-plano-escolhido">' + (($('#plano') || {}).value || 'Soluções empresariais') + '</strong>';
+        if (f) f.parentNode.insertBefore(esc, f);
+        depois(n3, caixa);
+        if (!alterarOriginal) {
+          alterarOriginal = window.alterarTexto || function (v) { var p = document.getElementById('plano'); if (p) p.value = v; };
+          window.alterarTexto = function (v) {
+            alterarOriginal(v);
+            var s = document.getElementById('ag-plano-escolhido'); if (s) s.textContent = v;
+          };
+        }
+      }
     }
   }
 
@@ -361,21 +412,29 @@
   function cliente() {
     var banner = $('.slidercliente');
     if (!banner) return;
+    var portal = 'https://portal.copreltelecom.com.br/login';
+    var login = $('#login');
+    var n = item('Cliente', 'Atalhos: fatura e suporte', 'Atalhos "2ª via da fatura" e "Pedir suporte" no início da página');
+    var n2 = item('Cliente', 'Atalhos: upgrade e adicionais', 'Opções para quem já é cliente: "Melhorar meu plano" e "Conhecer os adicionais"');
+    antes(n, login); // hoje o primeiro bloco depois do banner
     var s = document.createElement('div');
     s.className = 'centro-menor pad-50';
-    var portal = 'https://portal.copreltelecom.com.br/login';
-    s.innerHTML =
-      '<div class="ag-atalhos">' +
+    var a1 = document.createElement('div');
+    a1.className = 'ag-atalhos';
+    a1.innerHTML =
       '<a class="ag-atalho bg-azul-escuro txt-branco" target="_blank" href="' + portal + '"><strong>2ª via da fatura</strong>Abre a Central do Assinante</a>' +
-      '<a class="ag-atalho bg-azul-escuro txt-branco" href="#atendimento"><strong>Pedir suporte</strong>Discoprel 24h e WhatsApp</a>' +
-      '</div>' +
-      '<div class="ag-atalhos mt-3">' +
+      '<a class="ag-atalho bg-azul-escuro txt-branco" href="#atendimento"><strong>Pedir suporte</strong>Discoprel 24h e WhatsApp</a>';
+    var a2 = document.createElement('div');
+    a2.className = 'ag-atalhos';
+    a2.style.marginTop = '40px';
+    a2.innerHTML =
       '<a class="ag-atalho bg-cinza-claro txt-azul-escuro" target="_blank" href="' + wa('Olá! Já sou cliente e quero melhorar meu plano.') + '"><strong>Melhorar meu plano</strong>Fale com a equipe comercial</a>' +
-      '<a class="ag-atalho bg-cinza-claro txt-azul-escuro" href="' + url('/servicos-digitais') + '"><strong>Conhecer os adicionais</strong>Serviços e equipamentos para o seu plano</a>' +
-      '</div>';
+      '<a class="ag-atalho bg-cinza-claro txt-azul-escuro" href="' + url('/servicos-digitais') + '"><strong>Conhecer os adicionais</strong>Serviços e equipamentos para o seu plano</a>';
+    s.appendChild(a1);
+    s.appendChild(a2);
     banner.parentNode.insertBefore(s, banner.nextSibling);
-    marca(s.firstChild, 'Cliente', 'Atalhos "2ª via da fatura" e "Pedir suporte" no início da página');
-    marca(s.lastChild, 'Cliente', 'Opções para quem já é cliente: "Melhorar meu plano" e "Conhecer os adicionais"');
+    depois(n, a1);
+    depois(n2, a2);
   }
 
   /* ---------- Blog: matéria da Fonte Nobreak ---------- */
@@ -383,65 +442,181 @@
     var ps = $$('#blog p').filter(function (p) { return /Consulte a disponibilidade e as condi/i.test(p.textContent); });
     var alvo = ps[ps.length - 1];
     if (!alvo) return;
+    var n = item('Blog', 'Da notícia à oferta', 'Link "Ver condições da Fonte Nobreak" no fim da matéria');
+    antes(n, alvo);
     var a = document.createElement('a');
     a.className = 'btn-amarelo a-auto mt-3';
     a.href = url('/servicos-digitais#fonte-nobreak');
     a.title = 'Ver condições da Fonte Nobreak';
     a.innerHTML = 'Ver condições da Fonte Nobreak ' + seta('branco');
     var w = document.createElement('div');
+    w.style.paddingTop = '24px';
     w.appendChild(a);
     alvo.parentNode.insertBefore(w, alvo.nextSibling);
-    marca(w, 'Blog', 'Da notícia à oferta: link "Ver condições da Fonte Nobreak" no fim da matéria');
+    depois(n, w);
   }
 
-  /* ---------- painel ---------- */
-  function painel() {
-    if (QUADRO === 'antes') return; // quadro "Antes" da comparação fica igual ao site atual
-    var p = document.createElement('div');
-    p.id = 'ag-painel';
-    if (QUADRO) p.className = 'min';
-    var lista = mudancas.map(function (m, i) {
-      return '<li data-i="' + i + '"><b>' + m.secao + ':</b> ' + m.texto + (m.el ? '' : ' <i>(menu/rodapé)</i>') + '</li>';
-    }).join('');
-    var controles = QUADRO ? '' :
-      '<div class="ag-seg"><button data-m="antes" class="' + (modo === 'antes' ? 'on' : '') + '">Antes</button><button data-m="depois" class="' + (modo === 'depois' ? 'on' : '') + '">Depois</button></div>' +
-      (LOCAL ? '' : '<a class="ag-comp" href="/comparar?p=' + encodeURIComponent(location.pathname) + '">Comparar lado a lado ↗</a>');
-    p.innerHTML = '<header>SIMULAÇÃO · Proposta da agência ▾</header><div class="ag-corpo">' +
-      controles +
-      (modo === 'depois'
-        ? '<label style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><input type="checkbox" id="ag-marcas" checked> Mostrar marcações</label>' +
-          (mudancas.length ? '<div>Mudanças nesta página:</div><ol>' + lista + '</ol>' : '<div>Nenhuma mudança proposta para esta página.</div>')
-        : '<div>Você está vendo o site atual, sem as mudanças.</div>') +
-      '</div>';
-    document.body.appendChild(p);
-    p.querySelector('header').onclick = function () { p.classList.toggle('min'); };
-    $$('.ag-seg button', p).forEach(function (b) { b.onclick = function () { if (b.dataset.m !== modo) setModo(b.dataset.m); }; });
-    var cb = $('#ag-marcas', p);
-    if (cb) cb.onchange = function () { document.body.classList.toggle('ag-sem-marcas', !cb.checked); };
-    $$('li', p).forEach(function (li) {
-      li.onclick = function () {
-        var m = mudancas[+li.dataset.i];
-        var el = m.el || $('header');
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      };
+  /* ---------- aplicar / desfazer ---------- */
+  var ROTAS = {
+    '/': home, '/internet': internet, '/servicos-digitais': adicionais, '/cameras': cameras,
+    '/movel': movel, '/empresas': empresas, '/cliente': cliente
+  };
+  var registros = null;
+
+  function aplicarDepois() {
+    itens = [];
+    var obs = new MutationObserver(function () {});
+    obs.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeOldValue: true, characterData: true, characterDataOldValue: true });
+    try { aplicaGlobal(); } catch (e) { console.warn('[agencia] global', e); }
+    try {
+      if (ROTAS[PATH]) ROTAS[PATH]();
+      else if (/fonte-nobreak/.test(PATH)) blogNobreak();
+    } catch (e) { console.warn('[agencia] pagina', e); }
+    registros = obs.takeRecords();
+    obs.disconnect();
+  }
+
+  function desfazer() {
+    if (!registros) return;
+    for (var i = registros.length - 1; i >= 0; i--) {
+      var r = registros[i];
+      if (r.type === 'attributes') {
+        if (r.oldValue === null) r.target.removeAttribute(r.attributeName);
+        else r.target.setAttribute(r.attributeName, r.oldValue);
+      } else if (r.type === 'characterData') {
+        r.target.data = r.oldValue;
+      } else {
+        for (var a = r.addedNodes.length - 1; a >= 0; a--) {
+          var n = r.addedNodes[a];
+          if (n.parentNode === r.target) r.target.removeChild(n);
+        }
+        for (var b = 0; b < r.removedNodes.length; b++) {
+          var m = r.removedNodes[b];
+          if (r.nextSibling && r.nextSibling.parentNode === r.target) r.target.insertBefore(m, r.nextSibling);
+          else if (r.previousSibling && r.previousSibling.parentNode === r.target) r.target.insertBefore(m, r.previousSibling.nextSibling);
+          else r.target.appendChild(m);
+        }
+      }
+    }
+    registros = null;
+  }
+
+  // marcações azuis do modo Antes (fora do registro, removidas ao trocar)
+  var marcasAntes = [];
+  function mostrarAntes() {
+    itens.forEach(function (it, i) {
+      var n = i + 1;
+      it.antes.forEach(function (el, j) {
+        el.classList.add('ag-vai');
+        if (j === 0) {
+          var pos = el.style.position;
+          relativo(el);
+          var t = tag('ant', n, 'Vai mudar: ' + it.rotulo);
+          el.insertBefore(t, el.firstChild);
+          marcasAntes.push(function () { t.remove(); el.classList.remove('ag-vai'); el.style.position = pos; if (!el.getAttribute('style')) el.removeAttribute('style'); });
+        } else {
+          marcasAntes.push(function () { el.classList.remove('ag-vai'); });
+        }
+      });
+      it.textoAntes.forEach(function (el) {
+        el.classList.add('ag-vai-texto');
+        marcasAntes.push(function () { el.classList.remove('ag-vai-texto'); if (!el.className) el.removeAttribute('class'); });
+      });
     });
   }
+  function limparAntes() { marcasAntes.forEach(function (f) { f(); }); marcasAntes = []; }
 
-  function aplicar() {
-    if (modo === 'depois') {
-      var rotas = {
-        '/': home, '/internet': internet, '/servicos-digitais': adicionais, '/cameras': cameras,
-        '/movel': movel, '/empresas': empresas, '/cliente': cliente
-      };
-      try { aplicaGlobal(); } catch (e) { console.warn('[agencia] global', e); }
-      try {
-        if (rotas[PATH]) rotas[PATH]();
-        else if (/fonte-nobreak/.test(PATH)) blogNobreak();
-      } catch (e) { console.warn('[agencia] pagina', e); }
+  var modo = modoInicial();
+
+  function irPara(m, primeira) {
+    var y = window.scrollY;
+    if (m === 'antes') {
+      if (registros) desfazer();
+      limparAntes();
+      mostrarAntes();
+    } else {
+      limparAntes();
+      if (!registros) aplicarDepois();
     }
-    painel();
+    modo = m;
+    if (!QUADRO && !primeira) salvaModo(m);
+    if (!primeira) window.scrollTo(0, y);
+    desenharUI();
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', aplicar);
-  else aplicar();
+  /* ---------- interface ---------- */
+  var barra, painel, faixa, painelAberto = !QUADRO;
+
+  function desenharUI() {
+    var cor = modo === 'antes' ? AZUL : ROSA;
+    if (!faixa) { faixa = document.createElement('div'); faixa.id = 'ag-faixa'; document.body.appendChild(faixa); }
+    faixa.style.background = cor;
+
+    if (!QUADRO) {
+      if (!barra) {
+        barra = document.createElement('div');
+        barra.id = 'ag-barra';
+        document.body.appendChild(barra);
+        barra.addEventListener('click', function (e) {
+          var b = e.target.closest('button');
+          if (b && b.dataset.m !== modo) irPara(b.dataset.m);
+        });
+      }
+      barra.innerHTML = '<button data-m="antes" class="' + (modo === 'antes' ? 'on' : '') + '">Antes</button>' +
+        '<button data-m="depois" class="' + (modo === 'depois' ? 'on' : '') + '">Depois</button>' +
+        '<span class="sep">tecla A alterna</span>' +
+        '<a href="/comparar?p=' + encodeURIComponent(PATH) + '">lado a lado ↗</a>';
+    }
+
+    if (!painel) {
+      painel = document.createElement('div');
+      painel.id = 'ag-painel';
+      document.body.appendChild(painel);
+      painel.addEventListener('click', function (e) {
+        if (e.target.closest('.ag-cab')) { painelAberto = !painelAberto; painel.classList.toggle('min', !painelAberto); return; }
+        var li = e.target.closest('li');
+        if (li) {
+          var it = itens[+li.dataset.i];
+          var el = (modo === 'antes' ? (it.antes[0] || it.textoAntes[0]) : (it.depois[0] || it.textoDepois[0]));
+          if (el && el.offsetParent === null) el = document.querySelector('header');
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      });
+      painel.addEventListener('change', function (e) {
+        if (e.target.id === 'ag-marcas') document.body.classList.toggle('ag-limpo', !e.target.checked);
+      });
+    }
+    painel.classList.toggle('min', !painelAberto);
+    var marcasOn = !document.body.classList.contains('ag-limpo');
+    var lista = itens.map(function (it, i) {
+      return '<li data-i="' + i + '"><b style="background:' + cor + '">' + (i + 1) + '</b><span><strong>' + it.rotulo + '</strong><small>' + it.secao + ' · ' + it.texto + '</small></span></li>';
+    }).join('');
+    painel.innerHTML = '<div class="ag-cab" style="background:' + cor + '"><span>' +
+      (modo === 'antes' ? 'ANTES · site atual' : 'DEPOIS · proposta da agência') + '</span><span>' + itens.length + ' ▾</span></div>' +
+      '<div class="ag-corpo">' +
+      '<label><input type="checkbox" id="ag-marcas"' + (marcasOn ? ' checked' : '') + '> Destacar mudanças</label>' +
+      (itens.length
+        ? '<div style="color:#6b7280">' + (modo === 'antes' ? 'Em azul, o que vai mudar:' : 'Em rosa, o que mudou:') + '</div><ol>' + lista + '</ol>'
+        : '<div>Nenhuma mudança proposta para esta página.</div>') +
+      '</div>';
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if (QUADRO || e.ctrlKey || e.metaKey || e.altKey) return;
+    var t = e.target;
+    if (t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName))) return;
+    if (e.key === 'a' || e.key === 'A') irPara(modo === 'antes' ? 'depois' : 'antes');
+  });
+
+  // A tela /comparar usa isto para mudar os quadros sem recarregar
+  window.__agencia = { irPara: irPara, modo: function () { return modo; } };
+
+  function iniciar() {
+    aplicarDepois(); // aplica sempre para saber o que muda...
+    if (modo === 'antes') irPara('antes', true); // ...e desfaz se o modo for Antes
+    else irPara('depois', true);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);
+  else iniciar();
 })();

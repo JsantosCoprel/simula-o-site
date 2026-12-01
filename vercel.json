@@ -1,16 +1,45 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": [
+    "gru1"
+  ],
   "cleanUrls": false,
   "headers": [
     {
       "source": "/(.*)",
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/_ag/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300, s-maxage=86400"
+        }
+      ]
     }
   ],
   "rewrites": [
-    { "source": "/comparar", "destination": "/_ag/comparar.html" },
-    { "source": "/assets/:path*", "destination": "https://copreltelecom.com.br/assets/:path*" },
-    { "source": "/", "destination": "/api/proxy?__p=" },
-    { "source": "/:path((?!_ag/|api/|robots\\.txt$).*)", "destination": "/api/proxy?__p=:path" }
+    {
+      "source": "/comparar",
+      "destination": "/_ag/comparar.html"
+    },
+    {
+      "source": "/assets/:path*",
+      "destination": "https://copreltelecom.com.br/assets/:path*"
+    },
+    {
+      "source": "/",
+      "destination": "/api/proxy?__p="
+    },
+    {
+      "source": "/:path((?!_ag/|api/|robots\\.txt$).*)",
+      "destination": "/api/proxy?__p=:path"
+    }
   ]
 }
