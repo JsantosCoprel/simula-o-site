@@ -39,6 +39,8 @@
     /* depois: o que mudou */
     '.ag-mudou{outline:3px solid ' + ROSA + '!important;outline-offset:6px;border-radius:14px;box-shadow:0 0 0 10px rgba(255,46,116,.10)!important;animation:agPulso 1.6s ease-out 2}',
     '@keyframes agPulso{0%{box-shadow:0 0 0 0 rgba(255,46,116,.55)}100%{box-shadow:0 0 0 22px rgba(255,46,116,0)}}',
+    /* "Pra sua empresa" é mais longo que "Empresas": o menu do site quebrava em duas linhas */
+    '.btn-menu{white-space:nowrap}',
     '.ag-foco{animation:agFoco 1.8s ease-out 1!important}',
     '@keyframes agFoco{0%,40%{box-shadow:0 0 0 14px rgba(255,196,0,.85),0 0 0 9999px rgba(0,0,0,.25)}100%{box-shadow:0 0 0 0 rgba(255,196,0,0)}}',
     '.ag-texto{background:rgba(255,46,116,.16)!important;box-shadow:inset 0 -3px 0 ' + ROSA + '!important;border-radius:6px}',

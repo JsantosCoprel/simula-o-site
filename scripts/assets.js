@@ -93,7 +93,15 @@ async function copiarAssets(htmls, saida) {
     } else if (sharp && ext === '.gif' && dados.length > OTIMIZAR_ACIMA) {
       // GIF animado pesado vira WebP animado
       try {
-        const otim = await sharp(dados, { animated: true }).webp({ quality: 75, effort: 4 }).toBuffer();
+        // exibido com no máximo ~700px na página: reduz e tenta duas qualidades, fica a menor
+        const meta = await sharp(dados, { animated: true }).metadata();
+        const largura = Math.min(meta.width || 800, 800);
+        const opcoes = [{ quality: 70, effort: 5 }, { quality: 80, effort: 5, nearLossless: true }];
+        let otim = null;
+        for (const o of opcoes) {
+          const b = await sharp(dados, { animated: true }).resize({ width: largura, withoutEnlargement: true }).webp(o).toBuffer();
+          if (!otim || b.length < otim.length) otim = b;
+        }
         if (otim.length < dados.length) { dados = otim; destino = local + '.webp'; }
       } catch (e) { console.warn('  não otimizou ' + url + ': ' + e.message); }
     } else if (sharp && /^\.(jpe?g|png)$/.test(ext) && dados.length > OTIMIZAR_ACIMA) {

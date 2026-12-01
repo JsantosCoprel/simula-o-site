@@ -158,7 +158,7 @@
 if (window.top !== window) { try { window.top.location.replace(location.href); } catch (e) { document.documentElement.innerHTML = ''; } }
 (function () {
   if (window.top !== window) return;
-  var LARGURA = { desktop: 1200, celular: 390 };
+  var LARGURA = { desktop: 1366, celular: 390 };
   var estado = { modo: 'lado', versao: 'depois', tela: 'desktop', pagina: null, item: 0, fixar: false };
   var DADOS = null, VERSAO = '';
 
@@ -255,7 +255,9 @@ if (window.top !== window) { try { window.top.location.replace(location.href); }
   function titulos(w) {
     var mapa = {}, rep = {};
     w.document.querySelectorAll('h1, h2, h3, h4').forEach(function (el) {
-      if (el.closest('header, footer, .owl-item.cloned, .modal, .ag-tag, .menu-desktop, .menu-responsivo')) return;
+      // fora: cabeçalho/rodapé, cópias do carrossel e tudo dentro de um bloco que mudou
+      // (ex.: os planos subiram no Depois, então seus títulos não servem de referência)
+      if (el.closest('header, footer, .owl-item.cloned, .modal, .ag-tag, .menu-desktop, .menu-responsivo, .ag-mudou, .ag-vai, .ag-destaques, #ag-mesh, [data-ag]')) return;
       var k = textoChave(el);
       if (k.length < 4) return;
       var y = posicao(w, el);
