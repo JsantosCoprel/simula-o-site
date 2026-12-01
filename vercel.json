@@ -5,11 +5,44 @@
   "buildCommand": "npm run build",
   "outputDirectory": "public",
   "headers": [
-    { "source": "/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }] },
-    { "source": "/(antes|depois)/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }] }
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/(antes|depois)/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/(assets|_libs)/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, s-maxage=31536000, stale-while-revalidate=604800"
+        }
+      ]
+    }
   ],
   "redirects": [
-    { "source": "/comparar", "destination": "/", "permanent": false },
-    { "source": "/:path((?!antes/|depois/|dados\\.json|robots\\.txt|index\\.html).+)", "destination": "/?p=/:path", "permanent": false }
+    {
+      "source": "/comparar",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/:path((?!antes/|depois/|assets/|_libs/|dados\\.json|robots\\.txt|index\\.html).+)",
+      "destination": "/?p=/:path",
+      "permanent": false
+    }
   ]
 }

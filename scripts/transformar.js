@@ -27,6 +27,12 @@ function transformar(html, caminho) {
 
   h = h.replace(/<!-- Google Tag Manager -->[\s\S]*?<!-- End Google Tag Manager -->/g, '');
   h = h.replace(/<!-- Google Tag Manager \(noscript\) -->[\s\S]*?<!-- End Google Tag Manager \(noscript\) -->/g, '');
+  // o script de cookies da Agência Jung carrega GTM, pixel da Meta, LinkedIn e Google Ads:
+  // fora da simulação, para não pesar nem registrar visitas no pixel da Coprel
+  h = h.replace(/<script[^>]*cookies\.agenciajung\.com\.br[^>]*>\s*<\/script>/gi, '');
+  h = h.replace(/<script\b[^>]*>(?:(?!<\/script>)[\s\S])*?(googletagmanager|fbevents|connect\.facebook\.net|snap\.licdn)[\s\S]*?<\/script>/gi, '');
+  // as bibliotecas passam a ser servidas pela própria simulação
+  h = h.replace(/\s(integrity|crossorigin|referrerpolicy)=("[^"]*"|'[^']*')/gi, '');
 
   // links absolutos do site viram caminhos (resolvidos depois pelo build)
   h = h.replace(SITE_RE, '');

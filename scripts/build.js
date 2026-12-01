@@ -14,6 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const { JSDOM } = require('jsdom');
 const { transformar, SITE } = require('./transformar');
+const { copiarAssets } = require('./assets');
 
 const RAIZ = path.join(__dirname, '..');
 const SAIDA = path.join(RAIZ, 'public');
@@ -78,6 +79,11 @@ function gerar(html, p, modo) {
     const fim = function () {
       const d = w.document;
       // links internos: páginas da simulação ficam na simulação, o resto abre o site real
+      // imagens fora do primeiro bloco da página só carregam quando chegam perto da tela
+      d.querySelectorAll('img').forEach(function (img, i) {
+        img.setAttribute('decoding', 'async');
+        if (i > 3 && !img.closest('header, .topslide, #slide, .menu-desktop, .menu-responsivo')) img.setAttribute('loading', 'lazy');
+      });
       d.querySelectorAll('a[href^="/"]:not([href^="//"])').forEach(function (a) {
         const t = destino(a.getAttribute('href'), modo);
         a.setAttribute('href', t.href);
@@ -107,6 +113,7 @@ function gerar(html, p, modo) {
   fs.mkdirSync(path.join(SAIDA, 'depois'), { recursive: true });
 
   const dados = { geradoEm: new Date().toISOString(), paginas: [] };
+  const arquivos = [];
   for (const p of PAGINAS) {
     process.stdout.write('• ' + p.nome + ' (' + p.caminho + ')\n');
     const bruto = await baixar(p);
@@ -114,12 +121,16 @@ function gerar(html, p, modo) {
     const limpo = transformar(bruto, p.caminho);
     const antes = await gerar(limpo, p, 'antes');
     const depois = await gerar(limpo, p, 'depois');
-    fs.writeFileSync(path.join(SAIDA, 'antes', p.slug + '.html'), antes.html);
-    fs.writeFileSync(path.join(SAIDA, 'depois', p.slug + '.html'), depois.html);
+    arquivos.push([path.join(SAIDA, 'antes', p.slug + '.html'), antes.html]);
+    arquivos.push([path.join(SAIDA, 'depois', p.slug + '.html'), depois.html]);
     dados.paginas.push({ caminho: p.caminho, slug: p.slug, nome: p.nome, itens: depois.itens });
     console.log('  ' + depois.itens.length + ' mudanças');
   }
   if (!dados.paginas.length) throw new Error('Nenhuma página gerada');
+
+  // imagens, CSS e bibliotecas servidos pela própria simulação
+  const reescrever = process.env.SEM_ASSETS ? function (h) { return h; } : await copiarAssets(arquivos.map(function (a) { return a[1]; }), SAIDA);
+  arquivos.forEach(function (a) { fs.writeFileSync(a[0], reescrever(a[1])); });
 
   fs.writeFileSync(path.join(SAIDA, 'dados.json'), JSON.stringify(dados));
   fs.copyFileSync(path.join(RAIZ, 'src', 'index.html'), path.join(SAIDA, 'index.html'));
