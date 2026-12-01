@@ -281,7 +281,8 @@
     box.appendChild(nota('Confirmar com o Comercial: Home dizia R$ 49,90 e a página Móvel mostra R$ 49,00'));
     depois(n, box);
     // o card do Móvel fica fechado; abre para a mudança aparecer
-    var r = document.getElementById('movel'); if (r) r.checked = true;
+    $$('input[name="card"]').forEach(function (x) { x.removeAttribute('checked'); });
+    var r = document.getElementById('movel'); if (r) { r.setAttribute('checked', ''); r.checked = true; }
   }
 
   /* ---------- Internet ---------- */
@@ -758,7 +759,27 @@
     }
   };
 
+  // Geração das páginas prontas (build): aplica, marca os pontos com data-ag e para.
+  function gerar() {
+    aplicarDepois();
+    if (QUADRO === 'antes') {
+      desfazer();
+      // na Home, o card do Móvel aberto também no Antes, para comparar
+      var r = document.getElementById('movel');
+      if (PATH === '/' && r) { $$('input[name="card"]').forEach(function (x) { x.removeAttribute('checked'); }); r.setAttribute('checked', ''); }
+      mostrarAntes();
+    }
+    itens.forEach(function (it, i) {
+      var lista = QUADRO === 'antes' ? it.antes.concat(it.textoAntes) : it.depois.concat(it.textoDepois);
+      if (!lista.length) return;
+      var el = lista[0];
+      el.setAttribute('data-ag', ((el.getAttribute('data-ag') || '') + ' ' + (i + 1)).trim());
+    });
+    window.__agItens = window.__agencia.itens();
+  }
+
   function iniciar() {
+    if (window.__AG_GERAR) return gerar();
     aplicarDepois(); // aplica sempre para saber o que muda...
     if (modo === 'antes') irPara('antes', true); // ...e desfaz se o modo for Antes
     else irPara('depois', true);
